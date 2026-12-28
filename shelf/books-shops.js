@@ -11,7 +11,7 @@
   let ctx = null, wishes = [], pending = [], loaded = false, loading = null;
   const filt = { q: '', station: '', genre: '', sort: 'last' };
   const PAGE = 50;
-  let view = '行きたい', shown = PAGE, openName = null;   // 「食事処」の一覧：行きたい・行った、出している件数、開いているお店
+  let view = '行った', shown = PAGE, openName = null;   // 「食事処」の一覧：行きたい・行った、出している件数、開いているお店
 
   /* ── 食べログのリンク ── */
   const URL_RE = /https?:\/\/(?:s\.)?tabelog\.com\/[^\s"'<>）)]+/i;
@@ -149,22 +149,23 @@
       return;
     }
     const wish = findShop(wishes, url, '');
-    renderForm(el, { url, name, wish, text, status: wish ? '行った' : '行きたい' }, hooks);
+    renderForm(el, { url, name, wish, text }, hooks);
     if (!loaded) load();
   }
 
   /* お店の登録画面（「追加」と「食事処」タブで同じものを使う）。
      init = { url, name, station, place, genres, wish（行きたい店の写し）, status, text（貼ったままの文） } */
   const NONE = '特になし';
+  const TIMES = Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
   function renderForm(el, init, hooks) {
     const wish = init.wish || null;
     const known = findShop(past.shops, init.url, init.name) || {};
     const pick = k => init[k] || (wish && wish[k]) || known[k] || '';
     const list = k => [init[k], wish && wish[k], known[k]].find(a => a && a.length) || [];
-    const now = nowLocal();
+    const now = nowLocal(), half = now.slice(11, 14) + (now.slice(14) < '30' ? '00' : '30');   // 時刻は30分刻み。今の時刻は切り下げる
     const v = {
       name: pick('name'), url: pick('url'), station: pick('station'), place: pick('place'), genres: list('genres').join('、'),
-      date: now.slice(0, 10), start: now.slice(11), end: '', event: '', event_name: '', people: '智也', price: '', food: '', review: '', talk: '', reason: '',
+      date: now.slice(0, 10), start: half, end: '', event: '', event_name: '', people: '智也', price: '', food: '', review: '', talk: '', reason: '',
     };
     let status = init.status || '行った', force = false, visitInfo = null, photos = [];
     const $ = s => el.querySelector(s);
@@ -176,6 +177,17 @@
       if (st) st.innerHTML = (shopOpts.station || []).map(o => `<option value="${esc(o)}">`).join('');
       if (ev) { const cur = ev.value || v.event; ev.innerHTML = '<option value="">（なし）</option>' + (shopOpts.event || []).map(o => `<option${cur === o ? ' selected' : ''}>${esc(o)}</option>`).join(''); }
     };
+    // 終了は、開始の30分後から順に並べる（日をまたぐ分は「翌」を付ける）
+    const fillTimes = () => {
+      const st = $('[data-f="start"]'), en = $('[data-f="end"]');
+      if (!st) return;
+      const opt = (t, cur, label) => `<option value="${t}"${t === cur ? ' selected' : ''}>${label || t}</option>`;
+      st.innerHTML = opt('', v.start, '（なし）') + TIMES.map(t => opt(t, v.start)).join('');
+      const i = TIMES.indexOf(v.start), order = i < 0 ? TIMES : [...TIMES.slice(i + 1), ...TIMES.slice(0, i)];
+      if (v.end === v.start) v.end = '';
+      en.innerHTML = opt('', v.end, '（なし）') + order.map(t => opt(t, v.end, i >= 0 && t < v.start ? '翌 ' + t : t)).join('');
+      st.onchange = () => { v.start = st.value; v.end = en.value; fillTimes(); };
+    };
     const drawPhotos = () => {
       const b = $('.photo-list');
       if (b) b.innerHTML = photos.map((p, i) => `<span class="photo"><img src="${p}" alt="写真${i + 1}"><button data-del="${i}" aria-label="写真${i + 1}を外す">×</button></span>`).join('');
@@ -185,6 +197,7 @@
       el.innerHTML = `
         ${wish ? `<div class="banner">行きたい店に入っています：<b>${esc(wish.name)}</b>。「行った」で登録すると、そのページが訪問記録になります。</div>` : ''}
         <div class="banner shop-visits" hidden></div>
+        <div class="card shop-history" hidden></div>
         <div class="card form">
           <div class="seg shop-status"><button data-s="行きたい" class="${went ? '' : 'on'}">行きたい</button><button data-s="行った" class="${went ? 'on' : ''}">行った</button></div>
           ${text('name', '店名', auto)}
@@ -193,8 +206,8 @@
           ${went ? `
           <label class="f">日付<input type="date" data-f="date" value="${esc(v.date)}"></label>
           <div class="two">
-            <label class="f">開始<input type="time" data-f="start" value="${esc(v.start)}"></label>
-            <label class="f">終了<input type="time" data-f="end" value="${esc(v.end)}"></label>
+            <label class="f">開始<select data-f="start"></select></label>
+            <label class="f">終了<select data-f="end"></select></label>
           </div>
           <div class="f">${text('event_name', 'イベント名')}
             <div class="chips shop-meals">${['朝食', '昼食', '夕食'].map(m => `<button class="chip" data-meal="${m}">${m}</button>`).join('')}</div></div>
@@ -216,7 +229,7 @@
             <button class="primary shop-save">${force ? 'それでも登録' : 'Notionに登録'}</button>
           </div>
         </div>`;
-      fillOptions();
+      fillOptions(); fillTimes();
       $('.shop-status').onclick = e => { const b = e.target.closest('[data-s]'); if (!b || b.dataset.s === status) return; collect(); status = b.dataset.s; force = false; draw(); };
       const meals = $('.shop-meals');
       if (meals) meals.onclick = e => { const b = e.target.closest('[data-meal]'); if (b) $('[data-f="event_name"]').value = b.dataset.meal; };
@@ -236,10 +249,22 @@
     function showVisits() {
       const b = $('.shop-visits');
       if (!b || !visitInfo) return;
-      if (visitInfo.visits) b.innerHTML = `このお店には${esc(visitInfo.visits)}回行っています${visitInfo.last_visit ? `（最後は${esc(visitInfo.last_visit)}）` : ''}`;
+      if (visitInfo.visits) b.innerHTML = `このお店には${esc(visitInfo.visits)}回行っています${visitInfo.last_visit ? `（最後は${esc(visitInfo.last_visit)}）` : ''}　<button class="linklike shop-hist">これまでの記録を見る</button>`;
       else if (visitInfo.wish && !wish) b.innerHTML = `行きたい店に入っています：<b>${esc(visitInfo.wish.name)}</b>`;
       else return;
       b.hidden = false;
+      const h = b.querySelector('.shop-hist');
+      if (h) h.onclick = async () => {
+        const box = $('.shop-history');
+        if (!box.hidden) { box.hidden = true; h.textContent = 'これまでの記録を見る'; return; }
+        h.disabled = true; h.textContent = '読み込み中…';
+        await loadPast();
+        const s = findShop(past.shops, canonical(v.url) || v.url, v.name);
+        if (!el.contains(box)) return;
+        h.disabled = false;
+        if (!s || !(s.visits || []).length) { h.textContent = 'これまでの記録を見る'; ctx.toast('記録を読み込めませんでした'); return; }
+        h.textContent = '記録を閉じる'; box.innerHTML = visitsHtml(s.visits, true); box.hidden = false; loadDetails(s.visits);
+      };
     }
     function buildItem() {
       const link = canonical(v.url) || v.url || null;
@@ -277,9 +302,10 @@
         if (r.error) throw new Error(r.message || r.error);
         if (r.item) { wishes = wishes.filter(w => w.id !== r.item.id); if (!r.item.removed) wishes = [r.item, ...wishes]; saveCache(); }
         if (status === '行った') {
-          rememberVisit(item, r.item && r.item.id);
+          rememberVisit(item, r.item && r.item.id); showStatus(status);
           if (photos.length && r.item) { await savePhotos(r.item); return; }
         }
+        showStatus(status);
         ctx.toast(status === '行った' ? 'Eat Outに訪問記録を作りました' : '行きたい店としてEat Outに登録しました');
         hooks.onCreated && hooks.onCreated(r.item);
       } catch (e) {
@@ -289,7 +315,7 @@
           try {
             const { data, error } = await ctx.sb.from('shelf_inbox').insert({ kind: 'shop', input, url: item.url, title_hint: item.name, preset: item }).select().single();
             if (error) throw error;
-            pending = [data, ...pending]; saveCache();
+            pending = [data, ...pending]; saveCache(); showStatus(status);
             ctx.toast('今はNotionにつながらないので、取り込み待ちに入れました。毎朝の取り込みで登録されます');
             hooks.onQueued && hooks.onQueued(data);
             return;
@@ -372,6 +398,12 @@
 
   /* ── お店タブ ── */
   let tabEl = null, tabHost = null;
+  // 一覧の「行った・行きたい」を切り替える。登録したあとも、登録したほうを出す
+  function showStatus(s) {
+    if (view === s) return;
+    view = s; filt.q = filt.station = filt.genre = ''; shown = PAGE; openName = null;
+    if (tabEl) tabEl.querySelector('.shop-q').value = '';
+  }
   function mountTab(el) {
     tabEl = el;
     el.innerHTML = `
@@ -401,8 +433,7 @@
     $('.shop-view').onclick = e => {
       const b = e.target.closest('[data-v]');
       if (!b || b.dataset.v === view) return;
-      view = b.dataset.v; filt.q = filt.station = filt.genre = ''; $('.shop-q').value = ''; shown = PAGE; openName = null; render();
-      if (view === '行った') loadPast().then(ok => { render(); if (!ok) ctx.toast('行ったお店を読み込めませんでした'); });
+      showStatus(b.dataset.v); showPast(); render();
     };
     $('.shop-sort').onchange = e => { filt.sort = e.target.value; shown = PAGE; renderList(); };
     // 「写真を足す」：選んだ写真を、その訪問のページに送る
@@ -414,6 +445,7 @@
       const ph = await shrinkAll(files);
       if (!ph.length) return;
       const left = await sendPhotos(id, ph);
+      details.delete(id); loadDetails([{ id }]);
       ctx.toast(left.length ? `写真${left.length}枚を保存できませんでした。その写真だけ、もう一度お試しください` : `写真${ph.length}枚をNotionに保存しました`);
     };
     $('.shop-q').oninput = e => { filt.q = e.target.value; shown = PAGE; renderList(); };
@@ -437,7 +469,11 @@
     };
     el.onclick = async e => {
       const o = e.target.closest('[data-open]'), ag = e.target.closest('[data-again]'), ph = e.target.closest('[data-photo]');
-      if (o) { openName = openName === o.dataset.open ? null : o.dataset.open; renderList(); return; }
+      if (o) { openName = openName === o.dataset.open ? null : o.dataset.open; renderList();
+        const s = view === '行った' && past.shops.find(x => x.name === openName);
+        if (openName) loadDetails(s ? s.visits || [] : [{ id: openName }]);
+        return;
+      }
       if (ag) { const s = past.shops.find(x => x.name === ag.dataset.again); if (s) openForm(tabHost, s); return; }
       if (ph) { photoFor = ph.dataset.photo; $('.shop-photo').click(); return; }
       if (e.target.closest('.shop-more')) { shown += PAGE; renderList(); return; }
@@ -458,9 +494,15 @@
     };
   }
 
+  // 「行った」の一覧を出すとき、控えが古ければ取り直す
+  function showPast() {
+    if (view !== '行った' || Date.now() - past.at < PAST_TTL) return;
+    loadPast().then(ok => { render(); if (!ok) ctx.toast('行ったお店を読み込めませんでした'); });
+  }
   async function show() {
     if (!tabEl) return;
     readCache();
+    showPast();
     render();
     await load();
     // 取り込みでページができたのに写しにまだないものは、1件ずつ取り直す
@@ -475,7 +517,7 @@
   function render() { if (!tabEl) return; renderView(); renderFilters(); renderPending(); renderList(); }
 
   function renderView() {
-    tabEl.querySelector('.shop-view').innerHTML = [['行きたい', wishes.length], ['行った', past.shops.length]]
+    tabEl.querySelector('.shop-view').innerHTML = [['行った', past.shops.length], ['行きたい', wishes.length]]
       .map(([v, n]) => `<button data-v="${v}" class="${v === view ? 'on' : ''}">${v}${n ? ` ${n}` : ''}</button>`).join('');
     tabEl.querySelector('.shop-sort').hidden = view !== '行った';
   }
@@ -507,16 +549,58 @@
           ${r.status === 'done' ? '' : `<button class="ghost sm" data-drop="${esc(r.id)}">${r.status === 'pending' ? '取り消す' : '消す'}</button>`}</div></div>`).join('')}</div>`;
   }
 
-  // 「行った」の一覧。お店を押すと、1回ごとの記録が開く
+  /* ── ページの中身（Notion の項目と、本文・写真） ── */
+  const details = new Map();              // id → { at, page（まだなら null） }
+  const DETAIL_TTL = 45 * 60e3, DETAIL_MAX = 5;   // 写真の URL は1時間ほどで切れるので、その前に取り直す。いちどに読むのは5ページまで
+  const fresh = id => { const d = details.get(id); return d && Date.now() - d.at < DETAIL_TTL ? d : null; };
+  // 新しいほうから5回分をまとめて読む。残りは「写真・本文を見る」を押したとき
+  async function loadDetails(visits) {
+    const ids = visits.slice(0, DETAIL_MAX).map(v => v.id).filter(id => { const d = id && fresh(id); return id && (!d || (d.page && d.page.error)); });   // 読めなかったページは、開き直すとやり直す
+    if (!ids.length) return;
+    ids.forEach(id => details.set(id, { at: Date.now(), page: null })); redrawVisits(ids);
+    let pages = [];
+    try { pages = (await ctx.call('shop-sync', { mode: 'detail', ids })).pages || []; } catch (e) {}
+    for (const id of ids) details.set(id, { at: Date.now(), page: pages.find(p => p.id === id) || { id, error: 'Notionから読み込めませんでした' } });
+    redrawVisits(ids);
+  }
+  // 画面に出ているその訪問だけを描き直す（登録画面の中と一覧の両方）
+  function redrawVisits(ids) {
+    document.querySelectorAll('.visit[data-visit]').forEach(n => { if (ids.includes(n.dataset.visit)) { const v = shownVisits.get(n.dataset.visit); if (v) n.outerHTML = visitHtml(v, n.dataset.plain === '1'); } });
+  }
+  const shownVisits = new Map();
+  const visitsHtml = (visits, plain) => visits.map(v => { shownVisits.set(v.id, v); return visitHtml(v, plain); }).join('');
   const has = t => t && t !== NONE;
-  function visitHtml(v) {
+  const isWeb = u => /^https?:\/\//i.test(u || '');
+  // Notion の日時を日本時間で「2026-12-28 17:00〜19:00」の形にする
+  function when(v) {
+    const jst = s => new Date(new Date(s).getTime() + 9 * 3600e3).toISOString();
+    if (!v.start || v.start.length <= 10) return v.day || v.start || '';
+    const a = jst(v.start), b = v.end && v.end.length > 10 ? jst(v.end) : '';
+    return `${a.slice(0, 10)} ${a.slice(11, 16)}${b ? `〜${b.slice(0, 10) !== a.slice(0, 10) ? '翌 ' : ''}${b.slice(11, 16)}` : ''}`;
+  }
+  function bodyHtml(blocks) {
+    return (blocks || []).map(b => b.t === 'image' ? (isWeb(b.url) ? `<a href="${esc(b.url)}" target="_blank" rel="noopener"><img src="${esc(b.url)}" alt="写真" loading="lazy" referrerpolicy="no-referrer"></a>` : '')
+      : b.t === 'link' ? (isWeb(b.url) ? `<p><a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.url)}</a></p>` : '')
+      : `<p${b.t === 'head' ? ' class="head"' : ''}>${b.t === 'item' ? '・' : ''}${esc(b.text)}</p>`).join('');
+  }
+  // plain：登録画面の中で見せるとき（「写真を足す」を出さない）
+  function visitHtml(v0, plain) {
+    const d = fresh(v0.id), page = d && d.page, v = page && !page.error ? Object.assign({}, v0, page) : v0;
     const line = (k, t) => has(t) ? `<div class="a">${k}：${esc(t)}</div>` : '';
-    return `<div class="visit">
-      <div class="t">${esc(v.day || '日付なし')}${v.event_name ? `　${esc(v.event_name)}` : ''}${v.price != null ? `　<span class="num">${Number(v.price).toLocaleString()}円</span>` : ''}</div>
-      ${line('食事', v.food)}${line('評価', v.review)}${line('トーク', v.talk)}${line('参加者', v.people)}
-      <div class="btn-row"><button class="ghost sm" data-photo="${esc(v.id)}">写真を足す</button>
+    const body = page ? bodyHtml(page.blocks) : '';
+    return `<div class="visit" data-visit="${esc(v.id)}" data-plain="${plain ? 1 : 0}">
+      <div class="t">${esc(when(v))}${v.event_name ? `　${esc(v.event_name)}` : ''}${v.price != null ? `　<span class="num">${Number(v.price).toLocaleString()}円</span>` : ''}</div>
+      ${line('イベント種', v.event)}${line('食事', v.food)}${line('評価', v.review)}${line('トーク', v.talk)}${line('参加者', v.people)}${line('きっかけ', v.reason)}${line('最寄り駅', v.station)}${line('場所', v.place)}${line('ジャンル', (v.genres || []).join('・'))}
+      ${body ? `<div class="visit-body">${body}</div>` : ''}
+      ${d && !page ? '<div class="a">Notionから読み込み中…</div>' : page && page.error ? `<div class="a bad">${esc(page.error)}</div>` : ''}
+      <div class="btn-row">${d ? '' : `<button class="ghost sm" data-detail="${esc(v.id)}">写真・本文を見る</button>`}
+        ${plain ? '' : `<button class="ghost sm" data-photo="${esc(v.id)}">写真を足す</button>`}
         <a class="ghost sm" href="https://www.notion.so/${esc(String(v.id).replace(/-/g, ''))}" target="_blank" rel="noopener">Notion</a></div></div>`;
   }
+  // 「追加」タブの登録画面でも効くように、画面全体で受ける
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-detail]'); if (b) { e.preventDefault(); loadDetails([{ id: b.dataset.detail }]); } });
+
+  // 「行った」の一覧。お店を押すと、1回ごとの記録が開く
   function renderPast() {
     const q = norm(filt.q), el = tabEl.querySelector('.shop-list');
     const text = s => norm([s.name, s.station, s.place, (s.genres || []).join(' '), ...(s.visits || []).flatMap(v => [v.food, v.review, v.talk, v.event_name, v.people])].join(' '));
@@ -533,7 +617,7 @@
           <div class="a">${esc([`${s.count}回`, s.last && `最後は${s.last}`, s.station, (s.genres || []).join('・')].filter(Boolean).join(' ・ '))}</div>
         </button>
         <div class="btn-col"><button class="ghost sm" data-again="${esc(s.name)}">また記録</button></div>
-        ${open ? `<div class="visits">${s.url && /^https?:/i.test(s.url) ? `<a class="ghost sm" href="${esc(s.url)}" target="_blank" rel="noopener">お店のページ</a>` : ''}${(s.visits || []).map(visitHtml).join('')}</div>` : ''}
+        ${open ? `<div class="visits">${s.url && /^https?:/i.test(s.url) ? `<a class="ghost sm" href="${esc(s.url)}" target="_blank" rel="noopener">お店のページ</a>` : ''}${visitsHtml(s.visits || [])}</div>` : ''}
       </div>`;
     }).join('') + (list.length > shown ? `<button class="ghost shop-more">もっと見る（あと${list.length - shown}軒）</button>` : '');
   }
@@ -551,17 +635,18 @@
       el.innerHTML = `<div class="empty">${loaded ? 'まだ行きたい店はありません。「＋ 記録する」か、「追加」に食べログのリンクを貼ると登録できます。' : '読み込み中…'}</div>`;
       return;
     }
-    el.innerHTML = list.map(w => `<div class="row shop-row">
-      <div style="min-width:0;flex:1">
+    el.innerHTML = list.map(w => `<div class="row shop-row past-row">
+      <button class="past-head" data-open="${esc(w.id)}" aria-expanded="${w.id === openName}">
         <div class="t">${esc(w.name || '（店名は取り込み待ち）')}</div>
         <div class="a">${esc([w.station, (w.genres || []).join('・'), w.place].filter(Boolean).join(' ・ '))}</div>
         ${w.reason ? `<div class="a">きっかけ：${esc(w.reason)}</div>` : ''}
-      </div>
+      </button>
       <div class="btn-col">
         ${w.url ? `<a class="ghost sm" href="${esc(w.url)}" target="_blank" rel="noopener">食べログ</a>` : ''}
         ${w.notion_url ? `<a class="ghost sm" href="${esc(w.notion_url)}" target="_blank" rel="noopener">Notion</a>` : ''}
         <button class="ghost sm" data-visited="${esc(w.id)}">行った</button>
-      </div></div>`).join('') || '<div class="empty">条件に合うお店はありません</div>';
+      </div>
+      ${w.id === openName ? `<div class="visits">${visitsHtml([{ id: w.id }])}</div>` : ''}</div>`).join('') || '<div class="empty">条件に合うお店はありません</div>';
   }
 
   root.BooksShops = {
