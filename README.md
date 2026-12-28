@@ -79,7 +79,7 @@ shelf/
 
 ## データの置き場所
 
-- 4つのアプリとも、同じ Supabase プロジェクト「Tomoya App」にデータを置いています。
+- 4つのアプリとも、同じ Supabase プロジェクト「tomoya-app」にデータを置いています。
 - ログインはメールとパスワード（Supabase Auth）です。
 - テーブルはアプリごとに分かれています。
   - メモ: `notes`, `folders`, `trash`, `user_settings`、添付ファイルは Storage の `attachments`
