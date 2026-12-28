@@ -8,6 +8,7 @@
 //                                 item.wish_id があって「行った」なら、その行きたい店のページを訪問記録に書き換える。
 //                                 食べログのお店で店名・ジャンル・最寄り駅が空のものは、毎朝の取り込みがリンクを読んで埋める
 //     { mode: 'past' }            行ったことのあるお店を1店1行にまとめた一覧（検索・自動入力・「行った」の一覧用）。visits に1回ごとの記録が入る
+//     { mode: 'detail', ids }     ページの中身（全部の項目と、本文の文字・写真）。いちどに5ページまで
 //     { mode: 'photo', id, data, type }  写真（base64）を1枚、そのページの本文の最後に足す
 //     { mode: 'wish' }            「状態：行きたい」のページを全部取り直す（毎晩・再読み込み）
 //     { mode: 'page', id }        1ページだけ取り直す（毎朝の取り込みがページを作った・埋めた直後）
@@ -138,6 +139,24 @@ function toVisit(p: any, day: string | null) {
     id: normId(p.id), day, event: o['イベント種']?.select?.name ?? null, event_name: t('イベント名'), people: t('参加者'),
     price: o['価格']?.number ?? null, food: t('食事内容'), review: t('店の評価'), talk: t('トーク'),
   }
+}
+
+// ページの本文を、画面に出しやすい形（文字・写真・リンク）にする。写真の URL は Notion が1時間ほどで無効にする
+async function blocksOf(id: string, depth = 0): Promise<any[]> {
+  const out: any[] = []
+  let cursor: string | undefined
+  do {
+    const r = await notion(`/blocks/${id}/children?page_size=100${cursor ? `&start_cursor=${cursor}` : ''}`)
+    for (const b of r.results || []) {
+      const c = b[b.type] || {}
+      if (b.type === 'image') { const url = c.file?.url || c.external?.url; if (url) out.push({ t: 'image', url }) }
+      else if (['bookmark', 'embed', 'link_preview'].includes(b.type)) { if (c.url) out.push({ t: 'link', url: c.url }) }
+      else if (plain(c.rich_text).trim()) out.push({ t: b.type.startsWith('heading') ? 'head' : b.type.endsWith('list_item') ? 'item' : 'text', text: plain(c.rich_text) })
+      if (b.has_children && depth < 2 && !b.type.startsWith('child_')) out.push(...await blocksOf(b.id, depth + 1))
+    }
+    cursor = r.has_more ? r.next_cursor : undefined
+  } while (cursor)
+  return out
 }
 
 // 写真を Notion に上げて、file_upload の id を返す
@@ -282,6 +301,22 @@ Deno.serve(async (req) => {
         if (!s.genres.length) s.genres = r.genres
       }
       return json({ shops: [...shops.values()] })
+    }
+
+    if (mode === 'detail') {
+      const ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, 5).map(normId)
+      const pages = await Promise.all(ids.map(async (id: string) => {
+        try {
+          const p = await notion(`/pages/${id}`)
+          if (normId(p.parent?.data_source_id) !== EATOUT) return { id, error: 'Eat Out のページではありません' }
+          const r = toRow(p, owner), d = p.properties?.['日付']?.date
+          return {
+            ...toVisit(p, r.visited_on), start: d?.start ?? null, end: d?.end ?? null,
+            station: r.station, place: r.place, genres: r.genres, reason: r.reason, blocks: await blocksOf(id),
+          }
+        } catch (e) { return { id, error: e instanceof NotionError && e.status === 404 ? 'Notionでページが見つかりません' : 'Notionから読み込めませんでした' } }
+      }))
+      return json({ pages })
     }
 
     if (mode === 'photo') {

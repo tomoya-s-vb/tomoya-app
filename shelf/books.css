@@ -227,6 +227,14 @@ h3 { font-size: 13px; font-weight: 500; margin: 0 0 10px; color: var(--text2); }
 .past-head { flex: 1; min-width: 0; border: none; background: none; text-align: left; padding: 0; }
 .visits { width: 100%; display: grid; gap: 10px; justify-items: start; padding: 4px 0 6px 12px; border-left: 2px solid var(--border); }
 .visit { width: 100%; }
+.visit .t { font-size: 13.5px; line-height: 1.5; }
+.visit .a { font-size: 12px; color: var(--text2); margin-top: 2px; line-height: 1.6; overflow-wrap: anywhere; }
+.visit .a.bad { color: var(--red); }
+.visit-body { margin-top: 8px; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.visit-body p { white-space: pre-wrap; }
+.visit-body .head { font-weight: 500; }
+.visit-body img { display: block; max-width: 100%; max-height: 420px; border-radius: 8px; margin: 6px 0; }
+.shop-history .visit + .visit { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .visit .btn-row { margin-top: 6px; }
 .shop-more { width: 100%; margin-top: 12px; }
 .form textarea.short { min-height: 58px; }
