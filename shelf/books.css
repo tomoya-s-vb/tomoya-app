@@ -151,7 +151,7 @@ h3 { font-size: 13px; font-weight: 500; margin: 0 0 10px; color: var(--text2); }
 /* 入力欄 */
 .form { display: grid; gap: 12px; }
 .form label.f { display: grid; gap: 5px; font-size: 12px; color: var(--text2); }
-.form input[type=text], .form input[type=url], .form input[type=number], .form input[type=date], .form input[type=search], .form select, .form textarea {
+.form input[type=text], .form input[type=url], .form input[type=number], .form input[type=date], .form input[type=time], .form input[type=search], .form select, .form textarea {
   width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font-size: 16px; color: var(--text); outline: none; }
 .form textarea { min-height: 90px; resize: vertical; line-height: 1.6; }
 .form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -209,6 +209,12 @@ h3 { font-size: 13px; font-weight: 500; margin: 0 0 10px; color: var(--text2); }
 .tag.domain { background: var(--soft); color: var(--text); font-weight: 700; }
 
 /* お店（行きたい店） */
+/* 記録するボタンと、短い複数行の欄 */
+.shop-new { width: 100%; margin-bottom: 12px; padding: 11px; }
+.shop-new[hidden], .pick-new[hidden] { display: none; }
+.shop-entry:not(:empty) { margin-bottom: 18px; }
+.form textarea.short { min-height: 58px; }
+.form .chips.shop-meals { margin-top: 6px; }
 .shop-row { align-items: flex-start; }
 .shop-row .btn-col { display: flex; flex-direction: column; gap: 6px; flex: none; }
 .shop-row a.ghost.sm { text-align: center; }

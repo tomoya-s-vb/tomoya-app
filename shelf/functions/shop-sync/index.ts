@@ -3,9 +3,11 @@
 //   呼ぶ人：サイト（ログイン中の本人）、pg_cron の毎晩の取り直しと毎朝の取り込み（このチャンネルの定期処理）（x-book-cron の合言葉）
 //   受け取るもの（JSON）：
 //     { mode: 'status' }          Eat Out が読めるか（Notion の連携に Eat Out をつないであるか）と、最寄り駅・イベント種の選択肢
-//     { mode: 'create', item, force }  食べログのリンクから Eat Out にページを作る（行きたい・行ったのどちらも）。
+//     { mode: 'create', item, force }  Eat Out にページを作る（行きたい・行ったのどちらも）。
+//                                 食べログ以外のリンクや、リンクなしのお店も作れる（そのときは店名が要る）。
 //                                 item.wish_id があって「行った」なら、その行きたい店のページを訪問記録に書き換える。
-//                                 店名・ジャンル・最寄り駅などが空のものは、毎朝の取り込みがリンクを読んで埋める
+//                                 食べログのお店で店名・ジャンル・最寄り駅が空のものは、毎朝の取り込みがリンクを読んで埋める
+//     { mode: 'past' }            行ったことのあるお店を1店1行にまとめた一覧（記録するときの検索・自動入力用）
 //     { mode: 'wish' }            「状態：行きたい」のページを全部取り直す（毎晩・再読み込み）
 //     { mode: 'page', id }        1ページだけ取り直す（毎朝の取り込みがページを作った・埋めた直後）
 //     { mode: 'visits', url }     同じ食べログのお店で、行ったことのある回数と最後に行った日
@@ -150,38 +152,45 @@ Deno.serve(async (req) => {
 
     if (mode === 'create') {
       const it = body.item || {}
-      const url = String(it.url || '')
+      const url = String(it.url || '').trim()
       const tid = tabelogId(url)
-      if (!tid) return json({ error: 'bad_input', message: '食べログのお店のリンクではありません' }, 400)
+      if (url && !/^https?:\/\//i.test(url)) return json({ error: 'bad_input', message: 'リンクは https:// から入れてください' }, 400)
+      if (!tid && !it.name) return json({ error: 'bad_input', message: '店名を入れてください' }, 400)
       const status = it.status === '行った' ? '行った' : '行きたい'
       // 行きたい店が二重にならないように（行った記録は1回ごとに1ページなので重なってよい）
       if (status === '行きたい' && !body.force) {
-        const same = (await query({ property: 'URL', url: { contains: `/${tid}` } }))
-          .map((p) => toRow(p, owner)).filter((r) => tabelogId(r.url || '') === tid && r.status === '行きたい')
+        const found = await query(tid ? { property: 'URL', url: { contains: `/${tid}` } } : { property: '店名', title: { equals: String(it.name) } })
+        const same = found.map((p) => toRow(p, owner)).filter((r) => (!tid || tabelogId(r.url || '') === tid) && r.status === '行きたい')
         if (same.length) return json({ duplicate: { id: same[0].id, name: same[0].name } })
       }
       const txt = (v: unknown) => [{ type: 'text', text: { content: String(v).slice(0, 1900) } }]
       const props: any = {
         '店名': { title: it.name ? txt(it.name) : [] },
-        'URL': { url },
         '状態': { select: { name: status } },
       }
+      if (url) props['URL'] = { url }
+      const genres = [...new Set((Array.isArray(it.genres) ? it.genres : []).map((g: unknown) => String(g).replace(/,/g, ' ').trim().slice(0, 90)).filter(Boolean))]
+      if (genres.length) props['ジャンル'] = { multi_select: genres.map((name) => ({ name })) }
+      if (it.place) props['場所'] = { rich_text: txt(it.place) }
       if (it.station) props['最寄り駅'] = { select: { name: String(it.station).slice(0, 90) } }
       if (it.reason) props['きっかけ'] = { rich_text: txt(it.reason) }
       if (status === '行った') {
-        if (it.date) props['日付'] = { date: { start: String(it.date) } }
+        if (it.date) props['日付'] = { date: { start: String(it.date), ...(it.date_end ? { end: String(it.date_end) } : {}) } }
+        if (it.event_name) props['イベント名'] = { rich_text: txt(it.event_name) }
+        if (it.talk) props['トーク'] = { rich_text: txt(it.talk) }
         if (it.event) props['イベント種'] = { select: { name: String(it.event).slice(0, 90) } }
         if (it.people) props['参加者'] = { rich_text: txt(it.people) }
         if (it.price !== undefined && it.price !== null && it.price !== '' && !Number.isNaN(Number(it.price))) props['価格'] = { number: Number(it.price) }
         if (it.food) props['食事内容'] = { rich_text: txt(it.food) }
         if (it.review) props['店の評価'] = { rich_text: txt(it.review) }
-        if (it.place) props['場所'] = { rich_text: txt(it.place) }
       }
       // 行きたい店に入っていたお店に行ったときは、そのページを訪問記録にする（新しいページは作らない）
       let page: any
       if (status === '行った' && it.wish_id) {
         const wp = await notion(`/pages/${normId(it.wish_id)}`)
-        if (normId(wp.parent?.data_source_id) !== EATOUT || tabelogId(wp.properties?.URL?.url || '') !== tid) return json({ error: 'bad_input', message: '行きたい店のページが見つかりません' }, 400)
+        const wtid = tabelogId(wp.properties?.URL?.url || '')
+        // 行きたい店のページで、食べログのお店どうしなら同じお店であること
+        if (normId(wp.parent?.data_source_id) !== EATOUT || wp.properties?.['状態']?.select?.name !== '行きたい' || (tid && wtid && wtid !== tid)) return json({ error: 'bad_input', message: '行きたい店のページが見つかりません' }, 400)
         if (!it.name) delete props['店名']
         page = await notion(`/pages/${normId(it.wish_id)}`, { method: 'PATCH', body: { properties: props } })
       } else {
@@ -189,11 +198,12 @@ Deno.serve(async (req) => {
       }
       const row = toRow(page, owner)
       await db.from('shop_items').upsert(row, { onConflict: 'id' })
-      // 毎朝の取り込みが空の項目（店名・ジャンル・最寄り駅）を食べログから埋められるように、受け箱に記録を残す
+      // 毎朝の取り込みが空の項目（店名・ジャンル・最寄り駅）を食べログから埋められるように、受け箱に記録を残す。
+      // 食べログ以外は読みに行かないので、埋め終わった扱い（filled_at）にしておく
       const now = new Date().toISOString()
       await db.from('shelf_inbox').insert({
-        user_id: owner, kind: 'shop', input: String(body.input || url).slice(0, 2000), url,
-        title_hint: it.name || null, preset: it, status: 'done', notion_page_id: row.id, processed_at: now,
+        user_id: owner, kind: 'shop', input: String(body.input || url || it.name).slice(0, 2000), url: url || null,
+        title_hint: it.name || null, preset: it, status: 'done', notion_page_id: row.id, processed_at: now, filled_at: tid ? null : now,
       })
       return json({ item: row })
     }
@@ -228,6 +238,23 @@ Deno.serve(async (req) => {
       const { error } = await db.from('shop_items').upsert(row, { onConflict: 'id' })
       if (error) throw error
       return json({ item: row })
+    }
+
+    if (mode === 'past') {
+      // 状態が空のページは「行った」扱い（前からの記録）。新しい記録の値を優先し、空の項目だけ前の記録で補う
+      const pages = await query({ or: [{ property: '状態', select: { is_empty: true } }, { property: '状態', select: { equals: '行った' } }] })
+      const rows = pages.map((p) => toRow(p, owner)).filter((r) => r.name.trim())
+        .sort((a, b) => String(b.visited_on || '').localeCompare(String(a.visited_on || '')))
+      const shops = new Map<string, any>()
+      for (const r of rows) {
+        const key = r.name.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
+        const s = shops.get(key)
+        if (!s) { shops.set(key, { name: r.name.trim(), url: r.url, station: r.station, place: r.place, genres: r.genres, count: 1, last: r.visited_on }); continue }
+        s.count++
+        s.url ||= r.url; s.station ||= r.station; s.place ||= r.place
+        if (!s.genres.length) s.genres = r.genres
+      }
+      return json({ shops: [...shops.values()] })
     }
 
     if (mode === 'visits') {
