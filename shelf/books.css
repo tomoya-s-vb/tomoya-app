@@ -213,6 +213,22 @@ h3 { font-size: 13px; font-weight: 500; margin: 0 0 10px; color: var(--text2); }
 .shop-new { width: 100%; margin-bottom: 12px; padding: 11px; }
 .shop-new[hidden], .pick-new[hidden] { display: none; }
 .shop-entry:not(:empty) { margin-bottom: 18px; }
+/* 食事の写真 */
+.photo-pick input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.photo-pick label.ghost { display: inline-block; position: relative; cursor: pointer; font-size: 13px; }
+.photo-pick label.ghost:focus-within { border-color: var(--text2); }
+.photo-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.photo-list:not(:empty) { margin-top: 8px; }
+.photo { position: relative; width: 74px; height: 74px; }
+.photo img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+.photo button { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border: none; border-radius: 50%; background: var(--text); color: var(--bg); line-height: 1; }
+/* 行ったお店の一覧と、1回ごとの記録 */
+.list .past-row { flex-wrap: wrap; }
+.past-head { flex: 1; min-width: 0; border: none; background: none; text-align: left; padding: 0; }
+.visits { width: 100%; display: grid; gap: 10px; justify-items: start; padding: 4px 0 6px 12px; border-left: 2px solid var(--border); }
+.visit { width: 100%; }
+.visit .btn-row { margin-top: 6px; }
+.shop-more { width: 100%; margin-top: 12px; }
 .form textarea.short { min-height: 58px; }
 .form .chips.shop-meals { margin-top: 6px; }
 .shop-row { align-items: flex-start; }
