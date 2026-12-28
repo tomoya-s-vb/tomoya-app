@@ -4,8 +4,7 @@
    Supabase のサーバーからは食べログが読めないので、食べログのお店の空の店名・ジャンル・最寄り駅は毎朝の取り込みが食べログを開いて埋める。
    食べログの行きたい店だけは、Notion につながらないとき shelf_inbox（kind = 'shop'）に入れ、毎朝の取り込みがページを作る。
    食事の写真は、端末で縮めてから1枚ずつ shop-sync に送り、Notion のページの本文に入れる。
-   入力専用の画面 shop-quick.html も、このファイルの mountQuick を使う。
-   BooksShops.init(ctx) で使う。ctx = { sb, call(name, body), toast(msg), ready（ログインの確認が済む Promise。なければ待たない） } */
+   BooksShops.init(ctx) で使う。ctx = { sb, call(name, body), toast(msg) } */
 (function (root) {
   const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
   const CACHE_KEY = 'shopsCache';
@@ -44,7 +43,6 @@
     if (loading) return loading;
     loading = (async () => {
       try {
-        await ctx.ready;
         const [w, p] = await Promise.all([
           ctx.sb.from('shop_items').select('*').eq('removed', false).order('notion_created_at', { ascending: false }),
           ctx.sb.from('shelf_inbox').select('*').eq('kind', 'shop')
@@ -335,7 +333,7 @@
         <div class="toolbar"><input type="search" class="pick-q" placeholder="店名か駅でさがす・リンクを貼る" enterkeyhint="go" autocomplete="off"></div>
         <div class="pick-msg muted"></div>
         <div class="list pick-list"></div>
-        <div class="form-actions">${host.noCancel ? '' : '<button class="ghost pick-cancel">やめる</button>'}<button class="primary pick-new" hidden></button></div>
+        <div class="form-actions"><button class="ghost pick-cancel">やめる</button><button class="primary pick-new" hidden></button></div>
       </div>`;
     const $ = s => el.querySelector(s), q = $('.pick-q');
     let hits = [], state = '';
@@ -364,19 +362,12 @@
     // 変換を確定する Enter では進めない
     q.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } };
     $('.pick-new').onclick = go;
-    if (!host.noCancel) $('.pick-cancel').onclick = host.onClose;
+    $('.pick-cancel').onclick = host.onClose;
     $('.pick-list').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const s = hits[b.dataset.i]; openForm(host, s.wish ? { wish: s.wish } : s); };
     if (Date.now() - past.at >= PAST_TTL) state = '行ったお店を読み込み中…';
     draw(); q.focus();
     if (!loaded) load().then(() => { if (el.contains(q)) draw(); });
     loadPast().then(ok => { if (!el.contains(q)) return; state = ok || past.shops.length ? '' : '行ったお店を読み込めませんでした。リンクか店名からは入力できます。'; draw(); });
-  }
-
-  /* 入力専用の画面（shop-quick.html）。登録したら、またお店を選ぶところに戻る */
-  function mountQuick(el) {
-    const host = { el, noCancel: true };
-    host.onClose = () => { openPicker(host); window.scrollTo(0, 0); };
-    openPicker(host);
   }
 
   /* ── お店タブ ── */
@@ -576,6 +567,6 @@
   root.BooksShops = {
     init(c) { ctx = c; readCache(); },
     clear() { try { [CACHE_KEY, PAST_KEY].forEach(k => localStorage.removeItem(k)); } catch (e) {} },   // ログアウトするとき
-    isShopLink, parseShare, canonical, renderAdd, mountTab, mountQuick, show, load,
+    isShopLink, parseShare, canonical, renderAdd, mountTab, show, load,
   };
 })(typeof self !== 'undefined' ? self : this);
