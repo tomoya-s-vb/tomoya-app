@@ -578,8 +578,10 @@
     const a = jst(v.start), b = v.end && v.end.length > 10 ? jst(v.end) : '';
     return `${a.slice(0, 10)} ${a.slice(11, 16)}${b ? `〜${b.slice(0, 10) !== a.slice(0, 10) ? '翌 ' : ''}${b.slice(11, 16)}` : ''}`;
   }
-  function bodyHtml(blocks) {
-    return (blocks || []).map(b => b.t === 'image' ? (isWeb(b.url) ? `<a href="${esc(b.url)}" target="_blank" rel="noopener"><img src="${esc(b.url)}" alt="写真" loading="lazy" referrerpolicy="no-referrer"></a>` : '')
+  // 写真は重いので、「写真を見る」を押した回だけ出す
+  const photosOpen = new Set();
+  function bodyHtml(blocks, photos) {
+    return (blocks || []).map(b => b.t === 'image' ? (photos && isWeb(b.url) ? `<a href="${esc(b.url)}" target="_blank" rel="noopener"><img src="${esc(b.url)}" alt="写真" loading="lazy" referrerpolicy="no-referrer"></a>` : '')
       : b.t === 'link' ? (isWeb(b.url) ? `<p><a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.url)}</a></p>` : '')
       : `<p${b.t === 'head' ? ' class="head"' : ''}>${b.t === 'item' ? '・' : ''}${esc(b.text)}</p>`).join('');
   }
@@ -587,18 +589,27 @@
   function visitHtml(v0, plain) {
     const d = fresh(v0.id), page = d && d.page, v = page && !page.error ? Object.assign({}, v0, page) : v0;
     const line = (k, t) => has(t) ? `<div class="a">${k}：${esc(t)}</div>` : '';
-    const body = page ? bodyHtml(page.blocks) : '';
+    const showing = photosOpen.has(v0.id), body = page ? bodyHtml(page.blocks, showing) : '';
+    const n = page ? (page.blocks || []).filter(b => b.t === 'image' && isWeb(b.url)).length : 0;
     return `<div class="visit" data-visit="${esc(v.id)}" data-plain="${plain ? 1 : 0}">
       <div class="t">${esc(when(v))}${v.event_name ? `　${esc(v.event_name)}` : ''}${v.price != null ? `　<span class="num">${Number(v.price).toLocaleString()}円</span>` : ''}</div>
       ${line('イベント種', v.event)}${line('食事', v.food)}${line('評価', v.review)}${line('トーク', v.talk)}${line('参加者', v.people)}${line('きっかけ', v.reason)}${line('最寄り駅', v.station)}${line('場所', v.place)}${line('ジャンル', (v.genres || []).join('・'))}
       ${body ? `<div class="visit-body">${body}</div>` : ''}
       ${d && !page ? '<div class="a">Notionから読み込み中…</div>' : page && page.error ? `<div class="a bad">${esc(page.error)}</div>` : ''}
       <div class="btn-row">${d ? '' : `<button class="ghost sm" data-detail="${esc(v.id)}">写真・本文を見る</button>`}
+        ${n ? `<button class="ghost sm" data-pics="${esc(v.id)}">${showing ? '写真を閉じる' : `写真を見る（${n}枚）`}</button>` : ''}
         ${plain ? '' : `<button class="ghost sm" data-photo="${esc(v.id)}">写真を足す</button>`}
         <a class="ghost sm" href="https://www.notion.so/${esc(String(v.id).replace(/-/g, ''))}" target="_blank" rel="noopener">Notion</a></div></div>`;
   }
   // 「追加」タブの登録画面でも効くように、画面全体で受ける
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-detail]'); if (b) { e.preventDefault(); loadDetails([{ id: b.dataset.detail }]); } });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-detail],[data-pics]');
+    if (!b) return;
+    e.preventDefault();
+    const id = b.dataset.detail || b.dataset.pics;
+    if (b.dataset.pics && photosOpen.has(id)) photosOpen.delete(id); else photosOpen.add(id);
+    if (fresh(id)) redrawVisits([id]); else loadDetails([{ id }]);   // 時間がたって写真の URL が切れていたら取り直す
+  });
 
   // 「行った」の一覧。お店を押すと、1回ごとの記録が開く
   function renderPast() {
