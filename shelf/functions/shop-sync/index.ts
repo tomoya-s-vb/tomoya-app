@@ -7,7 +7,8 @@
 //                                 食べログ以外のリンクや、リンクなしのお店も作れる（そのときは店名が要る）。
 //                                 item.wish_id があって「行った」なら、その行きたい店のページを訪問記録に書き換える。
 //                                 食べログのお店で店名・ジャンル・最寄り駅が空のものは、毎朝の取り込みがリンクを読んで埋める
-//     { mode: 'past' }            行ったことのあるお店を1店1行にまとめた一覧（記録するときの検索・自動入力用）
+//     { mode: 'past' }            行ったことのあるお店を1店1行にまとめた一覧（検索・自動入力・「行った」の一覧用）。visits に1回ごとの記録が入る
+//     { mode: 'photo', id, data, type }  写真（base64）を1枚、そのページの本文の最後に足す
 //     { mode: 'wish' }            「状態：行きたい」のページを全部取り直す（毎晩・再読み込み）
 //     { mode: 'page', id }        1ページだけ取り直す（毎朝の取り込みがページを作った・埋めた直後）
 //     { mode: 'visits', url }     同じ食べログのお店で、行ったことのある回数と最後に行った日
@@ -129,6 +130,32 @@ function toRow(p: any, owner: string) {
   }
 }
 
+// 1回ごとの訪問（「行った」の一覧で開いたときに見せる分）
+function toVisit(p: any, day: string | null) {
+  const o = p.properties || {}
+  const t = (k: string) => plain(o[k]?.rich_text)
+  return {
+    id: normId(p.id), day, event: o['イベント種']?.select?.name ?? null, event_name: t('イベント名'), people: t('参加者'),
+    price: o['価格']?.number ?? null, food: t('食事内容'), review: t('店の評価'), talk: t('トーク'),
+  }
+}
+
+// 写真を Notion に上げて、file_upload の id を返す
+async function uploadPhoto(bytes: Uint8Array, type: string): Promise<string> {
+  const filename = 'photo.' + PHOTO_TYPES[type]
+  const fu = await notion('/file_uploads', { method: 'POST', body: { mode: 'single_part', filename, content_type: type } })
+  const form = new FormData()
+  form.append('file', new Blob([bytes as Uint8Array<ArrayBuffer>], { type }), filename)
+  const res = await fetch(`https://api.notion.com/v1/file_uploads/${fu.id}/send`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token()}`, 'Notion-Version': '2025-09-03' }, body: form,
+    signal: AbortSignal.timeout(60000),
+  })
+  if (!res.ok) throw new NotionError(res.status, 'file_upload_failed', '写真をNotionに送れませんでした')
+  return fu.id
+}
+const PHOTO_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
+const PHOTO_MAX = 5 * 1024 * 1024   // Notion の無料プランでも入る大きさ。画面側で縮めてから送る
+
 // 食べログのお店の番号（URL の最後の数字）
 const tabelogId = (url: string) => (String(url || '').match(/tabelog\.com\/(?:[a-z]{2}\/)?[a-z]+\/A\d{4}\/A\d{6}\/(\d{6,9})/) || [])[1] || null
 
@@ -243,18 +270,33 @@ Deno.serve(async (req) => {
     if (mode === 'past') {
       // 状態が空のページは「行った」扱い（前からの記録）。新しい記録の値を優先し、空の項目だけ前の記録で補う
       const pages = await query({ or: [{ property: '状態', select: { is_empty: true } }, { property: '状態', select: { equals: '行った' } }] })
-      const rows = pages.map((p) => toRow(p, owner)).filter((r) => r.name.trim())
+      const rows = pages.map((p) => { const r = toRow(p, owner); return { ...r, visit: toVisit(p, r.visited_on) } }).filter((r) => r.name.trim())
         .sort((a, b) => String(b.visited_on || '').localeCompare(String(a.visited_on || '')))
       const shops = new Map<string, any>()
       for (const r of rows) {
         const key = r.name.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
         const s = shops.get(key)
-        if (!s) { shops.set(key, { name: r.name.trim(), url: r.url, station: r.station, place: r.place, genres: r.genres, count: 1, last: r.visited_on }); continue }
-        s.count++
+        if (!s) { shops.set(key, { name: r.name.trim(), url: r.url, station: r.station, place: r.place, genres: r.genres, count: 1, last: r.visited_on, visits: [r.visit] }); continue }
+        s.count++; s.visits.push(r.visit)
         s.url ||= r.url; s.station ||= r.station; s.place ||= r.place
         if (!s.genres.length) s.genres = r.genres
       }
       return json({ shops: [...shops.values()] })
+    }
+
+    if (mode === 'photo') {
+      const type = String(body.type || '')
+      if (!PHOTO_TYPES[type]) return json({ error: 'bad_input', message: 'この形式の写真は保存できません' }, 400)
+      const data = String(body.data || '')
+      if (!data || data.length > PHOTO_MAX * 4 / 3 + 4) return json({ error: 'bad_input', message: '写真が大きすぎるか、空です' }, 400)
+      let bytes: Uint8Array
+      try { bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0)) } catch { return json({ error: 'bad_input', message: '写真を読み取れませんでした' }, 400) }
+      const id = normId(body.id)
+      const p = await notion(`/pages/${id}`)
+      if (normId(p.parent?.data_source_id) !== EATOUT) return json({ error: 'not_eatout', message: 'Eat Out のページではありません' }, 400)
+      const fid = await uploadPhoto(bytes, type)
+      await notion(`/blocks/${id}/children`, { method: 'PATCH', body: { children: [{ object: 'block', type: 'image', image: { type: 'file_upload', file_upload: { id: fid } } }] } })
+      return json({ ok: true })
     }
 
     if (mode === 'visits') {
