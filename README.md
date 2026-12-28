@@ -66,7 +66,7 @@ shelf/
   books-app.js           本体の画面の処理
   books-add.js           追加タブ
   books-notes.js         読書メモ（自動保存して Notion の🌟内容メモに反映）
-  books-shops.js         食事処タブ（行きたい店）と、追加に食べログのリンクを貼ったときの登録画面
+  books-shops.js         食事処タブ（「＋ 記録する」と行きたい店）と、追加に食べログのリンクを貼ったときの登録画面
   books-items.js         持ち物タブ（欲しい・持っている・手放した）
   books-movies.js        映画・舞台の登録画面
   manifest.json, icon-*  ホーム画面用のアイコンと設定
