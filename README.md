@@ -1,14 +1,14 @@
-# Tomoya Thought Memo
+# Tomoya App
 
 智也が自分用に作っている4つのウェブアプリです。GitHub Pages で公開しています。
 スマホのホーム画面に追加して使う前提です。メモと学習は「本体」と「クイック入力」を別々のアイコンにできます。家計簿のクイック入力は本体と同じアプリの1画面で、本の追加は本体の「追加」タブです。
 
 | アプリ | 内容 | 本体 | クイック入力 |
 | --- | --- | --- | --- |
-| Tomoya Memo（memo/） | メモ。フォルダ・タグ・添付・ゴミ箱。日記の下書きもここに書く | [memo/](https://tomoya-s-vb.github.io/Tomoya-Thought-Memo/memo/) | [memo/quick.html](https://tomoya-s-vb.github.io/Tomoya-Thought-Memo/memo/quick.html) |
-| Tomoya Budget（budget/） | 家計簿。明細の取り込み・分類・集計・グラフ、給与明細とインフラ | [budget/](https://tomoya-s-vb.github.io/Tomoya-Thought-Memo/budget/) | [budget/quick.html](https://tomoya-s-vb.github.io/Tomoya-Thought-Memo/budget/quick.html)（本体の左上「＋ クイック入力」から開く） |
-| Tomoya Study（study/） | 毎日の学習の記録 | [study/](https://tomoya-s-vb.github.io/Tomoya-Thought-Memo/study/) | [study/quick.html](https://tomoya-s-vb.github.io/Tomoya-Thought-Memo/study/quick.html) |
-| Tomoya Shelf（shelf/） | 本棚。Notion のインプットリストを表紙で並べる。タブは本棚（本だけ）・メディア（本以外）・食事処・持ち物。追加・編集・読書メモ・集計（前の books/ を開いても shelf/ に移る） | [shelf/](https://tomoya-s-vb.github.io/Tomoya-Thought-Memo/shelf/) | 本体の「追加」タブ（Amazon のリンクか ISBN を貼る） |
+| Tomoya Memo（memo/） | メモ。フォルダ・タグ・添付・ゴミ箱。日記の下書きもここに書く | [memo/](https://tomoya-s-vb.github.io/tomoya-app/memo/) | [memo/quick.html](https://tomoya-s-vb.github.io/tomoya-app/memo/quick.html) |
+| Tomoya Budget（budget/） | 家計簿。明細の取り込み・分類・集計・グラフ、給与明細とインフラ | [budget/](https://tomoya-s-vb.github.io/tomoya-app/budget/) | [budget/quick.html](https://tomoya-s-vb.github.io/tomoya-app/budget/quick.html)（本体の左上「＋ クイック入力」から開く） |
+| Tomoya Study（study/） | 毎日の学習の記録 | [study/](https://tomoya-s-vb.github.io/tomoya-app/study/) | [study/quick.html](https://tomoya-s-vb.github.io/tomoya-app/study/quick.html) |
+| Tomoya Shelf（shelf/） | 本棚。Notion のインプットリストを表紙で並べる。タブは本棚（本だけ）・メディア（本以外）・食事処・持ち物。追加・編集・読書メモ・集計（前の books/ を開いても shelf/ に移る） | [shelf/](https://tomoya-s-vb.github.io/tomoya-app/shelf/) | 本体の「追加」タブ（Amazon のリンクか ISBN を貼る） |
 
 いちばん上の `index.html` は、前の URL（memo がいちばん上にあったころ）から来た人を `memo/` に移すためのページです。
 
@@ -79,7 +79,7 @@ shelf/
 
 ## データの置き場所
 
-- 4つのアプリとも、同じ Supabase プロジェクト「Tomoya Thought Memo」にデータを置いています。
+- 4つのアプリとも、同じ Supabase プロジェクト「Tomoya App」にデータを置いています。
 - ログインはメールとパスワード（Supabase Auth）です。
 - テーブルはアプリごとに分かれています。
   - メモ: `notes`, `folders`, `trash`, `user_settings`、添付ファイルは Storage の `attachments`
