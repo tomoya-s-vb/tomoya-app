@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#f5f4f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141412" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tomoya App">
+<title>Tomoya App</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=1">
+<!-- 本棚・家計簿・学習をまとめた「Tomoya App」の入口。前回使っていたアプリをそのまま開く（初めてのときは本棚）。
+     前回のアプリは、各ページの common/tabs.js が端末に覚えておく（appLast）。 -->
+<script>
+(function () {
+  var last = null;
+  try { last = localStorage.getItem('appLast'); } catch (e) {}
+  if (['shelf', 'budget', 'study'].indexOf(last) < 0) last = 'shelf';
+  location.replace('../' + last + '/index.html');
+})();
+</script>
+<style>
+body { font-family: sans-serif; padding: 24px; line-height: 2; background: #f5f4f0; color: #1a1916; }
+@media (prefers-color-scheme: dark) { body { background: #141412; color: #f0ede6; } a { color: inherit; } }
+</style>
+</head>
+<body>
+<noscript><a href="../shelf/">本棚</a>・<a href="../budget/">家計簿</a>・<a href="../study/">学習</a></noscript>
+</body>
+</html>
