@@ -516,7 +516,10 @@ function renderDetail() {
     </table></div>
     <div class="card"><h3>本文（Notionから）</h3><div class="blocks" id="d-blocks"><span class="muted">読み込み中…</span></div></div>`;
   $('d-edit').onclick = () => renderEdit(it);
-  const sm = $('d-summary'); if (sm) { sm.onclick = () => summarize(it.id); drawSummaryBtn(it.id); }
+  const sm = $('d-summary'); if (sm) { sm.onclick = () => {
+    const redo = summarized.has(it.id);
+    if (!redo || confirm('AIの要約を新しいものに入れ替えます。ご自身で書いた文や直した文は残ります。')) summarize(it.id, redo);
+  }; drawSummaryBtn(it.id); }
   const pb = $('d-pin'); if (pb) pb.onclick = () => togglePin(it.id);
   $('d-notes').onclick = () => window.BooksNotes.open(it.id);
   $('detail-body').querySelectorAll('[data-open]').forEach(b => b.onclick = () => openDetail(b.dataset.open));
@@ -525,22 +528,22 @@ function renderDetail() {
 }
 
 /* ── 動画の要約（media-lookup が Gemini で作り、Notion の本文に足す） ── */
-const summarizing = new Set();
-async function summarize(id) {
+const summarizing = new Set(), summarized = new Set();   // 作っている途中／要約がもうあるページ
+async function summarize(id, redo) {
   if (summarizing.has(id)) return;
   summarizing.add(id); drawSummaryBtn(id);
   const name = '「' + ((byId.get(id) || {}).title || '動画').slice(0, 16) + '…」';
   try {
-    const r = await call('media-lookup', { mode: 'summary', id });
+    const r = await call('media-lookup', { mode: 'summary', id, redo: !!redo });
     if (r.error) toast(`${name}の要約を作れませんでした：${r.message || r.error}`);
-    else toast(r.result === 'already' ? '要約はすでにあります' : `${name}の要約をNotionに入れました`);
+    else toast(r.result === 'already' ? '要約はすでにあります' : `${name}の要約を${r.result === 'replaced' ? '作り直しました' : 'Notionに入れました'}`);
   } catch (e) { toast(`${name}の要約が終わったか確認できませんでした。少し待ってから開き直してください`); }
   summarizing.delete(id); drawSummaryBtn(id);
   if (detailId === id && $('d-blocks')) loadBody(id);
 }
 function drawSummaryBtn(id) {
   const b = $('d-summary'); if (!b || detailId !== id) return;
-  b.disabled = summarizing.has(id); b.textContent = summarizing.has(id) ? '要約を作成中…' : '動画を要約';
+  b.disabled = summarizing.has(id); b.textContent = summarizing.has(id) ? '要約を作成中…' : summarized.has(id) ? '要約を作り直す' : '動画を要約';
 }
 
 async function loadBody(id) {
@@ -549,7 +552,8 @@ async function loadBody(id) {
     const r = await call('book-sync', { mode: 'body', id });
     if (detailId !== id || !el()) return;
     if (r.error) { el().innerHTML = `<span class="muted">${esc(r.message || r.error)}</span>`; return; }
-    const sm = $('d-summary'); if (sm) sm.hidden = (r.blocks || []).some(b => /^heading_/.test(b.type) && String(b.text).includes('動画の要約'));
+    if ((r.blocks || []).some(b => /^heading_/.test(b.type) && String(b.text).includes('動画の要約'))) summarized.add(id); else summarized.delete(id);
+    drawSummaryBtn(id);
     el().innerHTML = renderBlocks(r.blocks || []) || '<span class="muted">本文はありません</span>';
   } catch (e) {
     if (el()) el().innerHTML = `<span class="muted">本文を読めませんでした（${esc(e.message)}）</span>`;
