@@ -7,21 +7,21 @@
 <meta name="theme-color" content="#141412" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tomoya App">
-<title>Tomoya Budget</title>
+<title>Budget</title>
 <link rel="manifest" href="../app/manifest.json">
 <link rel="apple-touch-icon" href="../app/icon-180.png?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="preconnect" href="https://itvumfppblhirvbuynwt.supabase.co">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="../common/theme.css?v=2">
+<link rel="stylesheet" href="budget.css?v=2">
+<link rel="stylesheet" href="../common/tabs.css?v=3">
 <script src="../common/app.js?v=3"></script>
-<script src="../common/cache.js?v=2"></script>
+<script src="../common/cache.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js"></script>
 <script src="budget-core.js?v=5"></script>
 <script src="budget-charts.js?v=5"></script>
 <script src="budget-records.js?v=6"></script>
-<link rel="stylesheet" href="../common/theme.css?v=2">
-<link rel="stylesheet" href="budget.css?v=1">
-<link rel="stylesheet" href="../common/tabs.css?v=2">
 </head>
 <body>
 
@@ -38,8 +38,7 @@
 
 <div id="app">
   <header>
-    <a class="switch-btn" href="quick.html" title="1件ずつ手入力する画面">＋ クイック入力</a>
-    <h1>Tomoya Budget</h1>
+    <h1>Budget</h1>
     <nav>
       <button data-view="dash" onclick="showView('dash')">ダッシュボード</button>
       <button data-view="list" onclick="showView('list')">明細</button>
@@ -51,21 +50,24 @@
       <button data-view="infra" onclick="showView('infra')">インフラ</button>
       <button data-view="master" onclick="showView('master')">カテゴリ・ルール</button>
     </nav>
-    <div class="hdr-right">
-      <span id="user-email"></span>
+    <div class="head-actions">
       <div class="menu-wrap">
-        <button class="ghost" onclick="toggleBackupMenu(event)">バックアップ</button>
+        <button class="icon-btn" onclick="toggleBackupMenu(event)" title="バックアップ・ログアウト" aria-label="バックアップ・ログアウト">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+        </button>
         <div class="menu" id="backup-menu">
-          <button onclick="downloadBackupXlsx()">Excel でダウンロード<small>明細・カテゴリ・ルール・月別集計などを1つのファイルに</small></button>
+          <button onclick="downloadBackupXlsx()">バックアップを Excel でダウンロード<small>明細・カテゴリ・ルール・月別集計などを1つのファイルに</small></button>
           <button onclick="downloadBackupCsv()">明細だけ CSV でダウンロード<small>Excel やスプレッドシートでそのまま開けます</small></button>
+          <button onclick="doLogout()">ログアウト</button>
+          <span id="user-email"></span>
         </div>
       </div>
-      <button class="ghost" onclick="doLogout()">ログアウト</button>
+      <a class="add-btn" href="quick.html" title="明細を1件ずつ手で追加する">＋ 追加</a>
     </div>
   </header>
 
   <main>
-    <div id="loading">読み込み中…</div>
+    <div id="loading" class="wait">読み込み中…</div>
 
     <section class="view" id="view-dash">
       <div class="toolbar">
@@ -244,13 +246,13 @@
   </main>
 </div>
 
-<script src="../common/tabs.js?v=3"></script>
+<script src="../common/tabs.js?v=4"></script>
 
 <div id="editor-back" onclick="closeEditor()"></div>
 <aside id="editor"></aside>
 <div id="toast"></div>
 
-<script src="budget-app.js?v=2"></script>
+<script src="budget-app.js?v=3"></script>
 <script src="budget-dashboard.js?v=1"></script>
 <script src="budget-tx.js?v=1"></script>
 <script src="budget-import.js?v=1"></script>

@@ -14,24 +14,11 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* 全体 */
 #app { display: none; }
 #app.show { display: block; }
-header { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 18px; padding: 0 20px; height: 52px; }
-header h1 { font-size: 15px; font-weight: 500; white-space: nowrap; }
-nav { display: flex; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-nav::-webkit-scrollbar { display: none; }
-nav button { background: none; border: none; padding: 8px 12px; border-radius: 6px; color: var(--text2); white-space: nowrap; flex: none; }
-nav button:hover { background: var(--soft); }
-nav button.active { background: var(--text); color: var(--bg); }
 .badge[hidden] { display: none; }
 .badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 100px; background: var(--amber); color: #fff; font-family: var(--mono); font-size: 11px; line-height: 18px; text-align: center; }
-.hdr-right { display: flex; align-items: center; gap: 10px; color: var(--text3); font-size: 12px; }
-.hdr-right > span { font-family: var(--mono); font-size: 11px; }
 .ghost { background: none; border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
 a.ghost { color: var(--text); text-decoration: none; font-size: 13px; white-space: nowrap; }
 .ghost:hover { background: var(--soft); }
-/* 本体とクイック入力を行き来するボタン。クイック入力の「← ホーム」と同じ大きさ・同じ位置（ヘッダーの左上） */
-.switch-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; height: 40px; min-width: 9.4em; padding: 0 14px;
-  border: 1px solid var(--border); border-radius: 8px; background: var(--soft); color: var(--text); font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap; }
-.switch-btn:hover, .switch-btn:active { background: var(--border); }
 .primary { background: var(--text); color: var(--bg); border: none; border-radius: 6px; padding: 8px 14px; }
 .primary:disabled { opacity: .4; cursor: default; }
 main { padding: 20px; max-width: 1280px; margin: 0 auto; }
@@ -58,7 +45,7 @@ h3 { font-size: 13px; font-weight: 500; margin: 18px 0 8px; color: var(--text2);
 .toolbar input[type=search] { width: 200px; }
 .summary-line { display: flex; gap: 18px; font-size: 12px; color: var(--text2); margin-bottom: 8px; flex-wrap: wrap; }
 .summary-line b { font-family: var(--mono); color: var(--text); font-weight: 400; }
-#bulkbar { display: none; position: sticky; top: 52px; z-index: 5; background: var(--amberbg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; gap: 8px; align-items: center; flex-wrap: wrap; }
+#bulkbar { display: none; position: sticky; top: var(--hdr-h, 52px); z-index: 5; background: var(--amberbg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; gap: 8px; align-items: center; flex-wrap: wrap; }
 #bulkbar.show { display: flex; }
 #bulkbar select { padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -128,7 +115,7 @@ tr.clickable { cursor: pointer; }
 .settle-pair table { flex: 1; }
 .settle-pair td { border: none; padding: 3px 8px; }
 .settle-pair tr:first-child td { font-weight: 500; }
-#settle-bar { display: none; position: sticky; top: 52px; z-index: 5; background: var(--amberbg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+#settle-bar { display: none; position: sticky; top: var(--hdr-h, 52px); z-index: 5; background: var(--amberbg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 #settle-bar.show { display: flex; }
 #settle-bar b { font-family: var(--mono); font-weight: 400; }
 #settle-bar input { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); width: 240px; }
@@ -309,25 +296,10 @@ label.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13
 .menu button { display: block; width: 100%; text-align: left; background: none; border: none; padding: 8px 10px; border-radius: 6px; color: var(--text); }
 .menu button:hover { background: var(--soft); }
 .menu small { display: block; color: var(--text3); font-size: 11px; margin-top: 2px; }
-@media (max-width: 1320px) { #user-email { display: none; } }
-/* タブが1行に収まらない幅では、タブだけを2段目に並べる */
-@media (min-width: 721px) and (max-width: 1240px) {
-  header { flex-wrap: wrap; height: auto; padding: 6px 20px 0; gap: 4px 18px; }
-  header h1 { flex: 1; }
-  nav { order: 3; flex: 0 0 100%; padding-bottom: 6px; }
-}
 /* ── スマホ（幅 720px 以下） ──
-   ヘッダーは「名前＋ボタン」の下にタブを横スクロールで並べる。明細（要確認）の表はカード状の行にする。
+   明細（要確認）の表はカード状の行にする。
    編集画面は下から出るシート。入力欄は 16px にして、iPhone で入力時に画面が拡大されないようにする。 */
 @media (max-width: 720px) {
-  header { flex-wrap: wrap; height: auto; padding: 8px 12px 0; gap: 6px 10px; }
-  header h1 { font-size: 14px; flex: 1; }
-  #user-email { display: none; }
-  .hdr-right { gap: 6px; }
-  .hdr-right .ghost { padding: 5px 9px; font-size: 12px; }
-  nav { order: 3; flex: 0 0 100%; overflow-x: auto; scrollbar-width: none; padding-bottom: 8px; gap: 4px; -webkit-overflow-scrolling: touch; }
-  nav::-webkit-scrollbar { display: none; }
-  nav button { flex: none; white-space: nowrap; padding: 7px 11px; font-size: 13px; }
   main { padding: 12px; }
   .card { padding: 14px 14px; border-radius: 10px; }
   .card-head .muted { flex-basis: 100%; }
@@ -337,14 +309,13 @@ label.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13
   .toolbar input[type=search] { flex: 1 1 100%; width: auto; }
   .toolbar > .muted { display: none; }
   .toolbar > span[style*="flex:1"] { display: none; }
-  #bulkbar, #settle-bar { top: var(--hdr-h, 52px); }
   #bulkbar select, #settle-bar input { flex: 1 1 100%; width: auto; }
   .kpis, .kpis.four { grid-template-columns: 1fr 1fr; gap: 10px; }
   .kpi { padding: 12px; }
   .kpi .val { font-size: 19px; }
   .kpi .sub { font-size: 11px; }
   .card > table, .card .scroll, #check-body, #import-history, #rules-table, #cat-table { overflow-x: auto; }
-  .menu { position: fixed; left: 12px; right: 12px; top: auto; min-width: 0; }
+  .menu { position: fixed; left: 12px; right: 12px; top: auto; min-width: 0; margin-top: 4px; }
   .drop { padding: 16px 10px; }
   .drop input[type=file] { max-width: 100%; font-size: 13px !important; }
   .card .ghost, .card .primary { max-width: 100%; white-space: normal; }
@@ -389,3 +360,4 @@ label.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13
   .ed-actions > .muted { display: none; }
   #toast { bottom: calc(20px + env(safe-area-inset-bottom)); max-width: calc(100vw - 32px); }
 }
+#user-email { display: block; padding: 6px 10px; color: var(--text2); font-family: var(--mono); font-size: 11px; }

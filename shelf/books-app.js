@@ -61,9 +61,7 @@ async function enterApp(user) {
   uid = user.id;
   $('login-screen').classList.add('hide');
   $('app').classList.add('show');
-  const cached = readJSON(CACHE_KEY, null);
-  if (cached && cached.items) { setItems(cached.items); options = cached.options || []; renderAll(); }
-  else $('shelf-area').innerHTML = '<div class="empty">読み込み中…</div>';
+  if (!items.length && !paintCache()) $('shelf-area').innerHTML = '<div class="empty wait">読み込み中…</div>';
   addUI = window.BooksAdd.mount($('add-root'), {
     sb, options: prop => opts(prop), items: () => items, inbox: () => inbox, toast,
     onCreated: item => {
@@ -85,6 +83,7 @@ async function enterApp(user) {
   window.BooksItems.init({ sb, call, toast });
   window.BooksItems.mountTab($('items-root'));
   window.BooksNotes.init({ sb, call, toast, byId: id => byId.get(id), onPushed: id => refreshOne(id), sheetOpen, sheetClose });
+  lock(false);
   await loadAll();
   loadInbox();
   refreshStatus();
@@ -339,8 +338,8 @@ function renderShelf() {
   // 上の段：読書中の本のうち、ピン留めしたものだけ
   const reading = items.filter(i => pins.has(i.id) && B.groupOf(i) === '読書中' && isBook(i) === (listView === 'shelf'));
   $('reading').hidden = !reading.length;
-  $('reading-row').innerHTML = reading.sort((a, b) => (b.notion_edited_at || '').localeCompare(a.notion_edited_at || ''))
-    .map(it => `<button class="book" data-notes="${esc(it.id)}">${coverHtml(it)}<span class="t">${esc(it.title)}</span></button>`).join('');
+  setHtml($('reading-row'), reading.sort((a, b) => (b.notion_edited_at || '').localeCompare(a.notion_edited_at || ''))
+    .map(it => `<button class="book" data-notes="${esc(it.id)}">${coverHtml(it)}<span class="t">${esc(it.title)}</span></button>`).join(''));
   // 種別のタブ（メディアだけ。「すべて」と本以外の種別）
   const counts = B.countByKind(items);
   const kinds = [...B.KINDS, ...Object.keys(counts).filter(k => !B.KINDS.includes(k))].filter(k => k !== 'Book');
@@ -360,24 +359,29 @@ function renderShelf() {
   $('group-tabs').innerHTML = gtabs.map(([k, label]) => `<button data-group="${esc(k)}" class="${k === prefs.group ? 'on' : ''}">${esc(label)}<span class="n">${inKindAll.filter(i => B.inGroupTab(i, k)).length}</span></button>`).join('');
   const list = B.sortItems(B.filterItems(inKindAll, { ...filt, group: prefs.group }), prefs.sort);
   $('count').textContent = `${list.length}件` + (filt.q && filt.textIds && filt.textIds.size ? '（本文・読書メモの中も探しました）' : '');
-  const area = $('shelf-area');
+  setHtml($('shelf-area'), shelfHtml(list));
+  signCovers();
+}
+/* 前と同じ中身なら描き直さない（最新を読み直すたびに表紙が全部出し直されて、ちらつくのを防ぐ） */
+function setHtml(el, html) { if (el._html !== html || !el.firstChild) { el.innerHTML = html; el._html = html; } }
+function shelfHtml(list) {
   if (!items.length) {
-    area.innerHTML = `<div class="empty">本棚はまだ空です。<br>${syncInfo.notion_connected === false ? 'Notionとの接続を設定すると、インプットリストが写されます。' : '設定の「全件取り直し」でNotionから写せます。'}</div>`;
-    return;
+    return `<div class="empty">本棚はまだ空です。<br>${syncInfo.notion_connected === false ? 'Notionとの接続を設定すると、インプットリストが写されます。' : '設定の「全件取り直し」でNotionから写せます。'}</div>`;
   }
-  if (!list.length) { area.innerHTML = '<div class="empty">条件に合うものがありません</div>'; return; }
+  if (!list.length) return '<div class="empty">条件に合うものがありません</div>';
   const book = it => `<button class="book" data-id="${esc(it.id)}">${coverHtml(it, true)}<span class="t">${esc(it.title || '（取り込み待ち）')}</span><span class="a">${esc(it.authors)}</span></button>`;
+  let html;
   if (prefs.layout === 'list') {
-    area.innerHTML = `<div class="list">${list.slice(0, shown).map(it => `<button class="row" data-id="${esc(it.id)}">${coverHtml(it, true)}
+    html = `<div class="list">${list.slice(0, shown).map(it => `<button class="row" data-id="${esc(it.id)}">${coverHtml(it, true)}
       <span style="min-width:0"><div class="t">${esc(it.title || '（取り込み待ち）')}</div><div class="a">${esc([it.authors, it.publisher, it.published_year].filter(Boolean).join(' ・ '))}</div>
       <div class="a"><span class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${groupColor(B.groupOf(it))};margin-right:5px"></span>${esc(it.status || '')}${it.acquired_on ? ' ・ ' + esc(it.acquired_on) : ''}</div></span></button>`).join('')}</div>`;
   } else {
     // メディアは横長のサムネイルが多いので、大きめの2列にする（映画・舞台だけを見るときは縦長のまま）
     const wideGrid = listView === 'media' && !B.isWatch(prefs.mediaKind);
-    area.innerHTML = `<div class="shelf${wideGrid ? ' wide' : ''}">${list.slice(0, shown).map(book).join('')}</div>`;
+    html = `<div class="shelf${wideGrid ? ' wide' : ''}">${list.slice(0, shown).map(book).join('')}</div>`;
   }
-  if (list.length > shown) area.insertAdjacentHTML('beforeend', `<button class="ghost more" id="more-btn">もっと見る（残り${list.length - shown}件）</button>`);
-  signCovers();
+  if (list.length > shown) html += `<button class="ghost more" id="more-btn">もっと見る（残り${list.length - shown}件）</button>`;
+  return html;
 }
 
 $('group-tabs').onclick = e => {
@@ -798,10 +802,25 @@ async function fullSync() {
 }
 
 /* ── 起動 ── */
+/* 端末の控えで本棚を描く。控えがなければ false */
+function paintCache() {
+  const c = readJSON(CACHE_KEY, null);
+  if (!c || !c.items) return false;
+  setItems(c.items); options = c.options || [];
+  renderAll();
+  return true;
+}
+function lock(on) { document.querySelectorAll('#app > header nav, #app > header .head-actions, #app > main').forEach(el => { el.inert = on; }); }
 (async () => {
-  const { data } = await sb.auth.getSession();
-  if (data.session) enterApp(data.session.user);
-  else $('login-screen').classList.remove('hide');
+  // ログインの確認を待つ間も、前回の本棚を出しておく（使う準備ができるまで操作は止める）
+  const early = !!AppCache.storedUserId() && paintCache();
+  lock(true);
+  let session = null;
+  try { session = (await sb.auth.getSession()).data.session; } catch (e) {}
+  if (session) { enterApp(session.user); return; }
+  if (early && AppCache.storedUserId()) { toast('接続できませんでした。前回の内容です'); return; }   // 電波がないとき。見るだけにする
+  $('app').classList.remove('show');
+  $('login-screen').classList.remove('hide');
 })();
 // 戻ってきたら写しを読み直す（Notion で直した分を出すため）
 document.addEventListener('visibilitychange', () => {

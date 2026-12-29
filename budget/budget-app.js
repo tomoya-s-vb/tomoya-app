@@ -46,9 +46,11 @@ async function enterApp(user) {
   try {
     await loadAll({ first: true });
     if (await ensureDefaults(categories, rules)) await loadAll();
+    const y = AppStale.shown ? scrollY : 0;   // 控えを読んでいる途中で最新に替わっても、位置を変えない
     AppStale.end();
     document.getElementById('loading').style.display = 'none';
     showView(txs.length ? 'list' : 'import');  // 最初は明細を出す（ダッシュボードはタブから）
+    if (y) scrollTo(0, y);
     // それより前の明細と、au PAY の受け口は、画面を出してから裏で読む・処理する
     ensureFullData().catch(e => toast('古い明細を読み込めませんでした: ' + (e.message || e)));
     // 給与明細・インフラも裏で読み、本会計と合わないものがあればタブに件数を出す
