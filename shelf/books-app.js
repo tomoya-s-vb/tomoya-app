@@ -777,4 +777,9 @@ async function fullSync() {
   else $('login-screen').classList.remove('hide');
 })();
 // 戻ってきたら写しを読み直す（Notion で直した分を出すため）
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !uid) return;
+  if (currentView === 'shops') window.BooksShops.show();
+  if (currentView === 'items') window.BooksItems.show();
+});
 document.addEventListener('visibilitychange', () => { if (!document.hidden && uid && $('detail-sheet').hidden && $('notes-sheet').hidden) loadAll(); });

@@ -203,12 +203,8 @@
     $('.item-reload').onclick = async () => {
       const b = $('.item-reload');
       if (b.classList.contains('spin')) return;
-      b.classList.add('spin');
-      try {
-        const r = await ctx.call('item-sync', { mode: 'delta', photos: true });
-        if (r && r.error) ctx.toast(r.message || r.error); else ctx.toast(`Notionから${r.fetched}件取り直しました`);
-      } catch (e) { ctx.toast('取り直せませんでした：' + (e.message || e)); }
-      finally { await load(); render(); b.classList.remove('spin'); }
+      const r = await refresh();
+      if (r) ctx.toast(r.error ? '取り直せませんでした：' + (r.message || r.error) : `Notionから${r.fetched}件取り直しました`);
     };
     el.onclick = async e => {
       const s = e.target.closest('[data-set]'), d = e.target.closest('[data-drop]'), t = e.target.closest('[data-retry]');
@@ -237,11 +233,35 @@
     };
   }
 
+  // 控えを出したまま、裏で Notion の全ページを確かめる（200件ほどなので数秒）。続けて、変わったページの写真もそろえる
+  let lastSync = 0;
+  const shape = () => JSON.stringify(items.map(x => Object.assign({}, x, { synced_at: null })).sort((a, b) => a.id < b.id ? -1 : 1));
+  async function refresh() {
+    const b = tabEl.querySelector('.item-reload');
+    if (b.classList.contains('spin')) return null;
+    b.classList.add('spin');
+    const reload = async () => { const was = shape(); if (loading) await loading; await load(); if (shape() !== was) render(); };
+    let r;
+    try {
+      // 登録した直後のページは Notion の検索にまだ出ず、全件だと消えたと見なされるので、そのときは変わった分だけ
+      const recent = items.some(x => Date.parse(x.notion_created_at) > Date.now() - 5 * 60e3);
+      r = await ctx.call('item-sync', { mode: recent ? 'delta' : 'full' });
+      if (!r || r.error) r = r || { error: '返事がありません' };
+      else {
+        lastSync = Date.now(); await reload();
+        const p = await ctx.call('item-sync', { mode: 'photos' }).catch(() => null);
+        if (p && (p.photos_done || p.photos_none)) await reload();
+      }
+    } catch (e) { r = { error: e.message || String(e) }; }
+    b.classList.remove('spin');
+    return r;
+  }
   async function show() {
     if (!tabEl) return;
     readCache();
     render();
     await load();
+    if (Date.now() - lastSync > 10e3) refresh().then(r => { if (r && r.error) ctx.toast('Notionの変更を確認できませんでした。前に読み込んだ内容を出しています'); });
     // 取り込みでページができたのに写しにまだないものは、1件ずつ取り直す
     const miss = pending.filter(r => r.status === 'done' && r.notion_page_id && !items.some(w => w.id === r.notion_page_id));
     for (const r of miss.slice(0, 5)) {
