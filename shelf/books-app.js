@@ -76,6 +76,7 @@ async function enterApp(user) {
     onQueued: row => { inbox = [row, ...inbox]; renderInbox(); },
     onOpenExisting: item => openDetail(item.id),
     refresh: id => refreshOne(id),
+    summarize: id => summarize(id),
     onShopQueued: () => showView('shops'),
     onItemDone: () => showView('items'),
   });
@@ -490,6 +491,7 @@ function renderDetail() {
     <div class="detail-actions">
       <button class="primary" id="d-notes">${watch ? '感想メモを書く' : '読書メモを書く'}</button>
       <button class="ghost" id="d-edit">編集</button>
+      ${B.videoThumb(it.url) ? '<button class="ghost" id="d-summary">動画を要約</button>' : ''}
       ${B.groupOf(it) === '読書中' || pins.has(it.id) ? `<button class="ghost pin-btn${pins.has(it.id) ? ' on' : ''}" id="d-pin">${pins.has(it.id) ? 'ピン留めを外す' : '上にピン留め'}</button>` : ''}
       ${it.url ? `<a class="ghost" href="${esc(it.url)}" target="_blank" rel="noopener">${/amazon|amzn/.test(it.url) ? 'Amazonを開く' : 'リンクを開く'}</a>` : ''}
       ${it.notion_url ? `<a class="ghost" href="${esc(it.notion_url)}" target="_blank" rel="noopener">Notionで開く</a>` : ''}
@@ -514,11 +516,31 @@ function renderDetail() {
     </table></div>
     <div class="card"><h3>本文（Notionから）</h3><div class="blocks" id="d-blocks"><span class="muted">読み込み中…</span></div></div>`;
   $('d-edit').onclick = () => renderEdit(it);
+  const sm = $('d-summary'); if (sm) { sm.onclick = () => summarize(it.id); drawSummaryBtn(it.id); }
   const pb = $('d-pin'); if (pb) pb.onclick = () => togglePin(it.id);
   $('d-notes').onclick = () => window.BooksNotes.open(it.id);
   $('detail-body').querySelectorAll('[data-open]').forEach(b => b.onclick = () => openDetail(b.dataset.open));
   signCovers();
   loadBody(it.id);
+}
+
+/* ── 動画の要約（media-lookup が Gemini で作り、Notion の本文に足す） ── */
+const summarizing = new Set();
+async function summarize(id) {
+  if (summarizing.has(id)) return;
+  summarizing.add(id); drawSummaryBtn(id);
+  const name = '「' + ((byId.get(id) || {}).title || '動画').slice(0, 16) + '…」';
+  try {
+    const r = await call('media-lookup', { mode: 'summary', id });
+    if (r.error) toast(`${name}の要約を作れませんでした：${r.message || r.error}`);
+    else toast(r.result === 'already' ? '要約はすでにあります' : `${name}の要約をNotionに入れました`);
+  } catch (e) { toast(`${name}の要約が終わったか確認できませんでした。少し待ってから開き直してください`); }
+  summarizing.delete(id); drawSummaryBtn(id);
+  if (detailId === id && $('d-blocks')) loadBody(id);
+}
+function drawSummaryBtn(id) {
+  const b = $('d-summary'); if (!b || detailId !== id) return;
+  b.disabled = summarizing.has(id); b.textContent = summarizing.has(id) ? '要約を作成中…' : '動画を要約';
 }
 
 async function loadBody(id) {
@@ -527,6 +549,7 @@ async function loadBody(id) {
     const r = await call('book-sync', { mode: 'body', id });
     if (detailId !== id || !el()) return;
     if (r.error) { el().innerHTML = `<span class="muted">${esc(r.message || r.error)}</span>`; return; }
+    const sm = $('d-summary'); if (sm) sm.hidden = (r.blocks || []).some(b => /^heading_/.test(b.type) && String(b.text).includes('動画の要約'));
     el().innerHTML = renderBlocks(r.blocks || []) || '<span class="muted">本文はありません</span>';
   } catch (e) {
     if (el()) el().innerHTML = `<span class="muted">本文を読めませんでした（${esc(e.message)}）</span>`;
