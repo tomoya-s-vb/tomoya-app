@@ -12,22 +12,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=1">
-<!-- 本棚・家計簿・学習・掲示板をまとめた「Tomoya App」の入口。前回使っていたアプリをそのまま開く（初めてのときは本棚）。
-     前回のアプリは、各ページの common/tabs.js が端末に覚えておく（appLast）。 -->
-<script>
-(function () {
-  var last = null;
-  try { last = localStorage.getItem('appLast'); } catch (e) {}
-  if (['shelf', 'budget', 'study', 'board'].indexOf(last) < 0) last = 'shelf';
-  location.replace('../' + last + '/index.html');
-})();
-</script>
+<!-- 掲示板・本棚・家計簿・学習をまとめた「Tomoya App」の入口。開くと掲示板を出す（ほかへは画面下のタブで移る）。 -->
+<script>location.replace('../board/index.html');</script>
 <style>
 body { font-family: sans-serif; padding: 24px; line-height: 2; background: #f5f4f0; color: #1a1916; }
 @media (prefers-color-scheme: dark) { body { background: #141412; color: #f0ede6; } a { color: inherit; } }
 </style>
 </head>
 <body>
-<noscript><a href="../shelf/">本棚</a>・<a href="../budget/">家計簿</a>・<a href="../study/">学習</a>・<a href="../board/">掲示板</a></noscript>
+<noscript><a href="../board/">掲示板</a>・<a href="../shelf/">本棚</a>・<a href="../budget/">家計簿</a>・<a href="../study/">学習</a></noscript>
 </body>
 </html>
