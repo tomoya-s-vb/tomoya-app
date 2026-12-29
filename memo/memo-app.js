@@ -69,6 +69,7 @@ async function doLogin() {
 async function doLogout() {
   await sb.auth.signOut();
   uid = null;
+  AppCache.clear(); // 端末に控えた前回の内容も消す
   document.getElementById('app').classList.remove('show');
   document.getElementById('login-screen').classList.remove('hide');
 }

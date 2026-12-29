@@ -33,6 +33,8 @@ async function doLogin() {
 }
 async function doLogout() {
   await sb.auth.signOut();
+  uid = null;   // これより後に控えを書かないように
+  await AppCache.clear();
   location.reload();
 }
 async function enterApp(user) {
@@ -44,6 +46,7 @@ async function enterApp(user) {
   try {
     await loadAll({ first: true });
     if (await ensureDefaults(categories, rules)) await loadAll();
+    AppStale.end();
     document.getElementById('loading').style.display = 'none';
     showView(txs.length ? 'list' : 'import');  // 最初は明細を出す（ダッシュボードはタブから）
     // それより前の明細と、au PAY の受け口は、画面を出してから裏で読む・処理する
@@ -56,6 +59,7 @@ async function enterApp(user) {
       toast(`読み替えルールが ${defaultsAdded.rules} 件、カテゴリが ${defaultsAdded.categories} 件増えたので、読み替えをやり直しました（${n} 件を更新）`);
     }
   } catch (e) {
+    if (AppStale.fail()) return;   // 前回の内容を出したまま、見るだけにする
     document.getElementById('loading').textContent = '読み込みに失敗しました: ' + (e.message || e);
   }
 }
@@ -129,15 +133,36 @@ async function loadAll({ first = false } = {}) {
     fetchAllRows('budget_imports', '*', [['created_at', false]]),
     fetchAllRows('budget_settlements', '*', [['created_at', false]]),
   ]);
-  categories = cats; rules = rs; txs = ts; imports = im; settlements = stl;
   if (!recentOnly) fullLoaded = true;
   loadedAt = startedAt;
-  settings = st.data || { data: {} };
+  if (first) filters.month = '';   // 控えを出したときに選ばれた月ではなく、最新の月から始める
+  applyData({ categories: cats, rules: rs, txs: ts, imports: im, settlements: stl, settings: st.data || { data: {} } });
+  if (!first) renderAll(); // 起動直後は、このあと showView で描く
+  saveCacheSoon();
+}
+function applyData(d) {
+  ({ categories, rules, txs, imports, settlements, settings } = d);
   catById = new Map(categories.map(c => [c.id, c]));
   catIndex = Budget.buildCatIndex(categories);
   memoIndex = null;
   refreshFilterOptions();
-  if (!first) renderAll(); // 起動直後は、このあと showView で描く
+}
+
+/* ── 前回の内容の控え（common/cache.js）──
+   直近の明細だけを端末に控え、次に開いたときに「明細」をすぐ出す。最新がそろうまでは操作できない */
+const CACHE_NAME = 'budget1';   // 控えの形を変えたら番号を上げる
+function saveCache() {
+  clearTimeout(saveCacheSoon.t);
+  if (!uid || !loadedAt || !txs.length) return;
+  AppCache.put(uid, CACHE_NAME, { categories, rules, imports, settlements, settings, recentFrom, txs: txs.filter(t => t.date >= recentFrom) });
+}
+function saveCacheSoon() { clearTimeout(saveCacheSoon.t); saveCacheSoon.t = setTimeout(saveCache, 800); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveCache(); });
+function paintCache(c) {
+  recentFrom = c.recentFrom;
+  applyData(c);
+  document.getElementById('loading').style.display = 'none';
+  showView('list');
 }
 /* それより前の明細を読み足す。何度呼んでも読むのは1回 */
 function ensureFullData() {
@@ -196,5 +221,6 @@ function renderAll() {
   if (view === 'master') renderMaster();
   if (view === 'salary') renderSalary();
   if (view === 'infra') renderInfra();
+  saveCacheSoon();
   updateRecordBadges(); // 本会計が変わると、給与明細・インフラとの突き合わせも変わる
 }

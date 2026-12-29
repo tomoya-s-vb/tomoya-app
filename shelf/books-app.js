@@ -55,7 +55,7 @@ async function doLogin() {
 }
 $('login-btn').onclick = doLogin;
 $('login-pass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
-async function doLogout() { await sb.auth.signOut(); localStorage.removeItem(CACHE_KEY); localStorage.removeItem(COVER_KEY); window.BooksShops.clear(); location.reload(); }
+async function doLogout() { await sb.auth.signOut(); localStorage.removeItem(CACHE_KEY); localStorage.removeItem(COVER_KEY); window.BooksShops.clear(); await AppCache.clear(); location.reload(); }
 
 async function enterApp(user) {
   uid = user.id;

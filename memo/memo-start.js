@@ -9,11 +9,15 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 
 (async function initAuth() {
-  if (inRecoveryFlow) return; // wait for the PASSWORD_RECOVERY event / the form above instead
-  const { data: { session } } = await sb.auth.getSession();
-  if (session) {
+  if (inRecoveryFlow) { // wait for the PASSWORD_RECOVERY event / the form above instead
+    document.getElementById('login-screen').classList.remove('hide'); // リンクの期限切れなどで再設定画面が出ないときのため
+    return;
+  }
+  // 前回の一覧を先に出し、最新がそろうまで操作を止めておく（common/cache.js）
+  startApp(sb, { name: CACHE_NAME, lock: '#app', paint: paintCache, enter: async session => {
+    if (inRecoveryFlow) return;
     uid = session.user.id;
     await sb.realtime.setAuth(session.access_token);
     enterApp();
-  }
+  } });
 })();

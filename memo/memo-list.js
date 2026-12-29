@@ -26,7 +26,8 @@ function renderThemes() {
   } else {
     // manual: stored order first, then any new tags not yet placed
     ordered = tagOrder.filter(t => all.has(t)).concat([...all].filter(t => !tagOrder.includes(t)));
-    if (JSON.stringify(ordered) !== JSON.stringify(tagOrder)) {
+    // メモがそろう前（空・前回の控え）に保存すると、サーバーの並び順を壊すので、読み終わってから
+    if (booted && JSON.stringify(ordered) !== JSON.stringify(tagOrder)) {
       tagOrder = ordered;
       saveSettings({ tag_order: tagOrder });
     }
