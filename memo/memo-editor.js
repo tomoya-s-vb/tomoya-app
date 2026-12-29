@@ -34,10 +34,6 @@ function openNote(id) {
   document.getElementById('e-folder-row').style.display = inTrash ? 'none' : 'flex';
   renderFolderSelect(note.folder_id || null);
 
-  setUrlView(false);
-  updateUrlModeUI();
-  if (!inTrash && isUrlsFolderId(note.folder_id) && document.getElementById('e-input').value.trim()) setUrlView(true);
-
   updateCharCount();
   setStatus(pending ? '未送信の変更があります' : '');
   updateCurrentEditingHighlight();
@@ -248,29 +244,6 @@ function applyHighlights() {
   if (!diffRangesNow.length && !sr.length) { hl.classList.remove('on'); hl.innerHTML = ''; return; }
   renderHighlight(text, diffRangesNow, sr);
 }
-/* Same search highlighting inside the clickable-links view. */
-function highlightSearchIn(el) {
-  const words = (query || '').toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return;
-  const re = new RegExp(words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gi');
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  const nodes = []; let n;
-  while ((n = walker.nextNode())) nodes.push(n);
-  nodes.forEach(node => {
-    const t = node.nodeValue; re.lastIndex = 0;
-    if (!re.test(t)) return;
-    re.lastIndex = 0;
-    const frag = document.createDocumentFragment(); let last = 0, m;
-    while ((m = re.exec(t))) {
-      if (!m[0]) { re.lastIndex++; continue; }
-      frag.appendChild(document.createTextNode(t.slice(last, m.index)));
-      const mk = document.createElement('mark'); mk.textContent = m[0]; frag.appendChild(mk);
-      last = m.index + m[0].length;
-    }
-    frag.appendChild(document.createTextNode(t.slice(last)));
-    node.parentNode.replaceChild(frag, node);
-  });
-}
 function syncHighlightMetrics() {
   const ta = document.getElementById('e-input'), hl = document.getElementById('e-hl');
   hl.style.paddingRight = (24 + (ta.offsetWidth - ta.clientWidth)) + 'px'; // textarea's scrollbar eats width; the layer must wrap identically
@@ -387,40 +360,4 @@ function showLinksPopup() {
 }
 function closeLinksPopup() {
   document.getElementById('links-bg').classList.remove('show');
-}
-
-/* ── 🔗URLs notes: clickable-links view ⇄ normal edit view (🖊編集 button) ── */
-let urlViewMode = false;
-function renderUrlView() {
-  const v = document.getElementById('e-view');
-  v.innerHTML = linkifyHtml(document.getElementById('e-input').value || '');
-  highlightSearchIn(v);
-}
-function currentNoteInUrls() {
-  if (!currentId || inTrash) return false;
-  const n = notes.find(x => x.id === currentId);
-  return !!n && isUrlsFolderId(n.folder_id);
-}
-function setUrlView(on) {
-  urlViewMode = !!on;
-  document.getElementById('editor-card').classList.toggle('url-view', urlViewMode);
-  document.getElementById('e-title').readOnly = urlViewMode;
-  document.getElementById('btn-edit').className = urlViewMode ? 'ebtn' : 'ebtn active';
-  if (urlViewMode) { renderUrlView(); document.getElementById('e-view').scrollTop = 0; }
-}
-function updateUrlModeUI() {
-  const u = currentNoteInUrls();
-  const btn = document.getElementById('btn-edit');
-  btn.style.display = u ? '' : 'none';
-  if (!u && urlViewMode) setUrlView(false);
-  if (u && !urlViewMode) btn.className = 'ebtn active';
-}
-function toggleUrlEdit() {
-  if (!currentNoteInUrls()) return;
-  setUrlView(!urlViewMode);
-  if (!urlViewMode) {
-    const ta = document.getElementById('e-input');
-    ta.focus();
-    ta.setSelectionRange(ta.value.length, ta.value.length);
-  }
 }

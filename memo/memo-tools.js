@@ -109,8 +109,8 @@ async function swStop() {
 swRender();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') swRender(); });
 
-/* Character count. With text selected (drag / shift+arrows in the editor, or
-   a selection in the links view) the figure switches to the selection:
+/* Character count. With text selected (drag / shift+arrows in the
+   editor) the figure switches to the selection:
    Japanese counts characters (spaces excluded), English counts words; mixed
    text shows both, e.g. "選択 120字 + 35語". */
 function countSelection(t) {
@@ -122,16 +122,12 @@ function countSelection(t) {
 }
 function currentSelectionText() {
   const ta = document.getElementById('e-input');
-  if (urlViewMode) {
-    const g = window.getSelection();
-    return (g && g.rangeCount && document.getElementById('e-view').contains(g.anchorNode)) ? g.toString() : '';
-  }
   return (document.activeElement === ta && ta.selectionEnd > ta.selectionStart) ? ta.value.slice(ta.selectionStart, ta.selectionEnd) : '';
 }
 function squashSelection() {
   const ta = document.getElementById('e-input');
   const a = ta.selectionStart, b = ta.selectionEnd;
-  if (urlViewMode || b <= a) return;
+  if (b <= a) return;
   const out = ta.value.slice(a, b).replace(/[\s\u3000]+/g, '');
   ta.focus();
   ta.setSelectionRange(a, b);
@@ -147,7 +143,7 @@ function updateCharCount() {
   const el = document.getElementById('e-charcount');
   const sel = currentSelectionText();
   const ta0 = document.getElementById('e-input');
-  const rawSel = urlViewMode ? '' : ta0.value.slice(ta0.selectionStart, ta0.selectionEnd);
+  const rawSel = ta0.value.slice(ta0.selectionStart, ta0.selectionEnd);
   const keep = document.activeElement === ta0 || document.activeElement === document.getElementById('e-squash');
   document.getElementById('e-squash').style.display = (keep && /[\s\u3000]/.test(rawSel)) ? '' : 'none';
   if (sel.trim()) {

@@ -47,11 +47,7 @@ const TEMPLATE_FOLDER_NAME = 'テンプレ';
    always listed in date order instead of the normal sort — see dailySortKey. */
 const FOLDER_DAILY = '__daily__';
 const DAILY_FOLDER_NAME = '🌟Daily';
-/* FOLDER_URLS: third built-in, right under Daily. Same mechanics and same
-   title ordering; its notes open in a clickable-links view (see setUrlView). */
-const FOLDER_URLS = '__urls__';
-const URLS_FOLDER_NAME = '🔗URLs';
-/* FOLDER_BOARD: fourth built-in. Its notes are what the 掲示板 tab of Tomoya
+/* FOLDER_BOARD: third built-in, right under Daily. Its notes are what the 掲示板 tab of Tomoya
    App (board/) shows, read-only; here they are edited like any other note. */
 const FOLDER_BOARD = '__board__';
 let folders = [];
@@ -103,7 +99,6 @@ function noteMatchesFolderFilter(n) {
   if (activeFolder === FOLDER_UNFILED) return !n.folder_id;
   if (activeFolder === FOLDER_TEMPLATE) return isTemplateFolderId(n.folder_id);
   if (activeFolder === FOLDER_DAILY) return isDailyFolderId(n.folder_id);
-  if (activeFolder === FOLDER_URLS) return isUrlsFolderId(n.folder_id);
   if (activeFolder === FOLDER_BOARD) return isBoardFolderId(n.folder_id);
   return n.folder_id === activeFolder;
 }

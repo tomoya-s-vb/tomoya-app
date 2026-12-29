@@ -1,4 +1,4 @@
-/* 掲示板。メモの「📋掲示板」フォルダに入れたメモを並べて見るだけのページ（書き込みはしない。直すのはメモの側）。
+/* 掲示板。メモの「📋Board」フォルダに入れたメモを並べて見るだけのページ（書き込みはしない。直すのはメモの側）。
    並びはメモの一覧と同じで、ピン留めが先、あとは題名の順。開いたメモは端末に覚えておき、次も開いた状態で出す。 */
 const sb = createSb();
 const CACHE_NAME = 'board1';   // 控えの形を変えたら番号を上げる
@@ -29,7 +29,7 @@ async function load() {
   loadedAt = Date.now();
   const { data: folders, error } = await sb.from('folders').select('id,name');
   if (error) throw error;
-  const ids = folders.filter(f => (f.name || '').trim() === BOARD_FOLDER_NAME).map(f => f.id);
+  const ids = folders.filter(f => isBoardFolderName(f.name)).map(f => f.id);
   let notes = [];
   if (ids.length) {
     const { data, error: e2 } = await sb.from('notes').select('id,title,content,updated_at,pinned').in('folder_id', ids);

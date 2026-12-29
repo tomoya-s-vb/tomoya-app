@@ -1,6 +1,6 @@
-/* メモの本文の URL を、押せるリンクにして見せる。メモの 🔗URLs の表示と、掲示板で使う（app.js のあとに読み込む） */
+/* メモの本文の URL を、押せるリンクにして見せる。掲示板で使う（app.js のあとに読み込む） */
 /* View-mode rendering: show titles, hide raw URLs. Recognised (all other text
-   stays as typed; the edit view always shows the raw text):
+   stays as typed; the memo app always shows the raw text):
      [タイトル](https://…)            → タイトル is the link
      タイトル⏎https://…               → the title line is the link, the URL line is hidden
      タイトル： https://…  (same line) → タイトル is the link

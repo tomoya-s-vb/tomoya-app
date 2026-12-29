@@ -11,7 +11,7 @@
 | Tomoya Budget（budget/） | 家計簿。明細の取り込み・分類・集計・グラフ、給与明細とインフラ | [budget/](https://tomoya-s-vb.github.io/tomoya-app/budget/) | [budget/quick.html](https://tomoya-s-vb.github.io/tomoya-app/budget/quick.html)（本体の左上「＋ クイック入力」から開く） |
 | Tomoya Study（study/） | 毎日の学習の記録 | [study/](https://tomoya-s-vb.github.io/tomoya-app/study/) | なし（以前の「クイック報告」は廃止。あとで作り直す予定） |
 | Tomoya Shelf（shelf/） | 本棚。Notion のインプットリストを表紙で並べる。タブは本棚（本だけ）・メディア（本以外）・食事処・持ち物。追加・編集・読書メモ・集計（前の books/ を開いても shelf/ に移る） | [shelf/](https://tomoya-s-vb.github.io/tomoya-app/shelf/) | 本体の「追加」タブ（Amazon のリンクか ISBN を貼る）。食事の記録は「食事処」タブの「＋ 記録する」 |
-| 掲示板（board/） | メモの「📋掲示板」フォルダに入れたメモを並べて見るだけのページ。ルーティンなど、たまに見返す情報を置く。直すのはメモの側 | [board/](https://tomoya-s-vb.github.io/tomoya-app/board/) | なし |
+| 掲示板（board/） | メモの「📋Board」フォルダに入れたメモを並べて見るだけのページ。ルーティンなど、たまに見返す情報を置く。直すのはメモの側 | [board/](https://tomoya-s-vb.github.io/tomoya-app/board/) | なし |
 
 いちばん上の `index.html` は、前の URL（memo がいちばん上にあったころ）から来た人を `memo/` に移すためのページです。
 
@@ -22,7 +22,6 @@ index.html               前の URL から memo/ へ移すページ
 common/
   theme.css              全ページ共通の色・文字・ログイン画面
   app.js                 全ページ共通の接続先・公開用の鍵・ログイン・小さな道具
-  linkify.js             本文の URL を押せるリンクにする（メモの 🔗URLs と掲示板で使う）
   cache.js               家計簿・学習・掲示板・メモの前回の内容を端末に控えて、開いた瞬間に出す仕組み
   tabs.js, tabs.css      本棚・家計簿・学習・掲示板を行き来する画面下のタブ（メモでは使わない）
 app/
@@ -66,6 +65,7 @@ board/
   index.html             画面の部品（HTML）
   board.css              見た目
   board.js               読み込みと表示（書き込みはしない）
+  linkify.js             本文の URL を押せるリンクにする
 books/
   index.html, quick.html 前の URL（ホーム画面のアイコンや共有メニュー）から来た人を shelf/ に移すだけのページ
 shelf/
