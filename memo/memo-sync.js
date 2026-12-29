@@ -36,6 +36,24 @@ async function doSetNewPassword() {
 }
 document.getElementById('recovery-new-pass2').addEventListener('keydown', e => { if (e.key === 'Enter') doSetNewPassword(); });
 
+/* ── 前回の内容の控え（common/cache.js）──
+   メモ・フォルダ・タグの並べ方を端末に控え、次に開いたときに一覧をすぐ出す。
+   まだサーバーに届いていない書きかけは、これとは別に下の Offline drafts が守る。 */
+const CACHE_NAME = 'memo1'; // 控えの形を変えたら番号を上げる
+let booted = false;
+function saveCache() {
+  if (!uid || !booted) return;
+  AppCache.put(uid, CACHE_NAME, { notes: notes.filter(n => !n.__pendingCreate), folders, tagOrder, tagSortMode });
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveCache(); });
+function paintCache(c) {
+  ({ notes, folders, tagOrder } = c);
+  setTagSortMode(c.tagSortMode, false); // renderThemes もここで行われる
+  renderFolders();
+  renderGrid();
+  if (new URLSearchParams(location.search).get('new') !== '1') autoOpenFirstForFilter();
+}
+
 /* ── Boot ── */
 async function boot() {
   try {
@@ -51,6 +69,8 @@ async function boot() {
     const { data, error } = notesResult;
     if (error) throw error;
     notes = data || [];
+    booted = true;
+    AppStale.end();
     setConn(true);
     renderThemes();
     renderGrid();
@@ -63,7 +83,13 @@ async function boot() {
     } else {
       autoOpenFirstForFilter();
     }
-  } catch(e) { setConn(false); console.error(e); }
+    saveCache();
+  } catch(e) {
+    setConn(false); console.error(e);
+    // ログインは確かめてあるので、前回の内容のまま書けるようにする。ほかの端末の変更とぶつかったときは、
+    // 保存するときに updated_at の違いで気づき、上書きせず「(競合コピー)」を作る（attemptSyncNote）
+    AppStale.fail(true);
+  }
 }
 
 window.addEventListener('online',  () => { setConn(true); flushPendingEdits(); });
@@ -157,6 +183,7 @@ async function refreshQuietly() {
     // keep it in the list instead of letting the refresh silently drop it.
     const localOnly = notes.filter(n => n.__pendingCreate && !fresh.some(f => f.id === n.id));
     notes = localOnly.concat(fresh);
+    if (AppStale.failed) { await loadSettings(); refreshFolders(); booted = true; AppStale.end(); } // 前回の内容で始めたあと、つながって最新になった
     setConn(true);
     renderThemes();
     if (!inTrash) renderGrid();
@@ -351,7 +378,8 @@ function refreshOpenEditorIfIdle() {
 /* ── Settings (sort preferences), stored per-account in Supabase so every
    device shows the same state instead of a browser-local preference. ── */
 async function loadSettings() {
-  let { data } = await sb.from('user_settings').select('*').eq('user_id', uid).maybeSingle();
+  let { data, error } = await sb.from('user_settings').select('*').eq('user_id', uid).maybeSingle();
+  if (error) return; // 読めなかっただけ。前回の並べ方のままにする（初期値で上書きしない）
   if (!data) {
     const { data: created } = await sb.from('user_settings').insert({ user_id: uid }).select().single();
     data = created;

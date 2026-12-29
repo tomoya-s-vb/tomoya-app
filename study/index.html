@@ -14,9 +14,10 @@
 <link rel="preconnect" href="https://itvumfppblhirvbuynwt.supabase.co">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <script src="../common/app.js?v=1"></script>
+<script src="../common/cache.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js"></script>
 <script src="study-core.js?v=1"></script>
-<link rel="stylesheet" href="../common/theme.css?v=1">
+<link rel="stylesheet" href="../common/theme.css?v=2">
 <link rel="stylesheet" href="../common/tabs.css?v=1">
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -395,7 +396,7 @@ async function doLogin() {
   const data = await signIn(sb);
   if (data) enterApp(data.user);
 }
-async function doLogout() { await sb.auth.signOut(); location.reload(); }
+async function doLogout() { await sb.auth.signOut(); uid = null; await AppCache.clear(); location.reload(); }
 async function enterApp(user) {
   uid = user.id;
   document.getElementById('user-email').textContent = user.email || '';
@@ -409,9 +410,11 @@ async function enterApp(user) {
       if (error) throw error;
       await loadAll();
     }
+    AppStale.end();
     document.getElementById('loading').style.display = 'none';
     showView('today');
   } catch (e) {
+    if (AppStale.fail()) return;   // 前回の内容を出したまま、見るだけにする
     document.getElementById('loading').textContent = '読み込みに失敗しました: ' + (e.message || e);
   }
 }
@@ -436,11 +439,30 @@ async function loadAll() {
     sb.from('study_settings').select('*').maybeSingle(),
   ]);
   if (st.error) throw st.error;
-  items = its; itemById = new Map(items.map(i => [i.id, i]));
-  logs = lgs;
-  settingsData = (st.data && st.data.data) || {};
+  loaded = true;
+  applyData({ items: its, logs: lgs, settingsData: (st.data && st.data.data) || {} });
+  saveCacheSoon();
+}
+function applyData(d) {
+  ({ items, logs, settingsData } = d);
+  itemById = new Map(items.map(i => [i.id, i]));
   settings = { ...S.DEFAULT_SETTINGS, ...settingsData };
   recompute();
+}
+
+/* ── 前回の内容の控え（common/cache.js）── 次に開いたときに「今日」をすぐ出す。最新がそろうまでは操作できない */
+const CACHE_NAME = 'study1';   // 控えの形を変えたら番号を上げる
+let loaded = false;
+function saveCache() {
+  clearTimeout(saveCacheSoon.t);
+  if (uid && loaded && items.length) AppCache.put(uid, CACHE_NAME, { items, logs, settingsData });
+}
+function saveCacheSoon() { clearTimeout(saveCacheSoon.t); saveCacheSoon.t = setTimeout(saveCache, 800); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveCache(); });
+function paintCache(c) {
+  applyData(c);
+  document.getElementById('loading').style.display = 'none';
+  showView('today');
 }
 function recompute() {
   logs.sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : String(a.start_time || '') < String(b.start_time || '') ? -1 : String(a.start_time || '') > String(b.start_time || '') ? 1 : 0);
@@ -464,6 +486,7 @@ function showView(v) {
   window.scrollTo(0, 0);
 }
 function renderView() {
+  saveCacheSoon();
   if (view === 'today') renderToday();
   else if (view === 'history') renderHistory();
   else if (view === 'notes') renderNotes();
@@ -969,12 +992,7 @@ setInterval(() => { if (!uid) return; const t = today(); if (view === 'today' &&
 document.addEventListener('visibilitychange', () => { if (!document.hidden && uid && view === 'today' && !editing) renderToday(); });
 
 /* ログイン画面は、ログインしていないとわかってから出す（タブで切り替えるたびに一瞬出るのを防ぐ） */
-(async () => {
-  let session = null;
-  try { session = (await sb.auth.getSession()).data.session; } catch (e) {}
-  if (session) enterApp(session.user);
-  else document.getElementById('login-screen').classList.remove('hide');
-})();
+startApp(sb, { name: CACHE_NAME, lock: '#app > header nav, #app > main', paint: paintCache, enter: s => enterApp(s.user) });
 </script>
 </body>
 </html>
