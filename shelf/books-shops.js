@@ -72,17 +72,57 @@
   const nowLocal = () => { const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
 
   /* ── 行ったことのあるお店（記録するときの検索・自動入力用） ── */
-  const PAST_KEY = 'shopsPast2', PAST_TTL = 12 * 3600e3;
-  let past = (() => { try { return JSON.parse(localStorage.getItem(PAST_KEY) || 'null') || { at: 0, shops: [] }; } catch (e) { return { at: 0, shops: [] }; } })();
-  try { localStorage.removeItem('shopsPast'); } catch (e) {}   // 訪問ごとの内容がなかったころの控え
-  let pastLoading = null;
-  function savePast() { try { localStorage.setItem(PAST_KEY, JSON.stringify(past)); } catch (e) {} }
-  // 端末の控えが古いときだけ取り直す。読めなくても、リンクや店名からの入力はできる
-  function loadPast() {
-    if (Date.now() - past.at < PAST_TTL) return Promise.resolve(true);
-    if (!pastLoading) pastLoading = ctx.call('shop-sync', { mode: 'past' })
-      .then(r => { if (!r || !r.shops) return false; past = { at: Date.now(), shops: r.shops }; savePast(); return true; })
-      .catch(() => false).finally(() => { pastLoading = null; });
+  // 控えは1ページ1行（rows）で持ち、お店ごとのまとめ（shops）は端末で作る。
+  // 開くたびに前回から変わったページだけ取り込み、1日1回は全部取り直す（Notion で消したページを外すため）
+  const PAST_KEY = 'shopsPast3', FULL_TTL = 24 * 3600e3, SYNC_GAP = 10e3, RECENT = 5 * 60e3;
+  let past = { at: 0, since: null, rows: [], shops: [] };
+  try { const c = JSON.parse(localStorage.getItem(PAST_KEY) || 'null'); if (c && c.rows) past = Object.assign(c, { shops: buildShops(c.rows) }); } catch (e) {}
+  try { localStorage.removeItem('shopsPast'); localStorage.removeItem('shopsPast2'); } catch (e) {}   // 前の形の控え
+  let pastLoading = null, lastSync = 0;
+  function savePast() { try { localStorage.setItem(PAST_KEY, JSON.stringify({ at: past.at, since: past.since, rows: past.rows })); } catch (e) {} }
+  // 新しい記録の値を優先し、空の項目だけ前の記録で補う。店名がまだない記録は、同じリンクのお店に入れる
+  function buildShops(rows) {
+    const went = rows.filter(r => r.status !== '行きたい').sort((a, b) => String(b.day || '').localeCompare(String(a.day || '')));
+    const names = new Map();
+    for (const r of went) { const k = r.name && linkKey(r.url); if (k && !names.has(k)) names.set(k, r.name); }
+    const map = new Map();
+    for (const r of went) {
+      const name = r.name || names.get(linkKey(r.url));
+      if (!name) continue;
+      const s = map.get(norm(name));
+      if (!s) { map.set(norm(name), { name, url: r.url, station: r.station, place: r.place, genres: r.genres || [], count: 1, last: r.day, visits: [r] }); continue; }
+      s.count++; s.visits.push(r);
+      s.url = s.url || r.url; s.station = s.station || r.station; s.place = s.place || r.place;
+      if (!s.genres.length) s.genres = r.genres || [];
+    }
+    return [...map.values()];
+  }
+  // Notion から取り込む。読めたら true。force は全部取り直す。変わったページがあれば onChange を呼ぶ
+  async function syncPast(force, onChange) {
+    if (pastLoading) { const ok = await pastLoading; if (!force) return ok; }
+    if (!force && past.since && Date.now() - lastSync < SYNC_GAP) return true;
+    pastLoading = (async () => {
+      const full = force || !past.since || Date.now() - past.at >= FULL_TTL;
+      let r;
+      try { r = await ctx.call('shop-sync', { mode: 'sync', since: full ? null : past.since }); } catch (e) { return false; }
+      if (!r || !r.rows) return false;
+      const old = new Map(past.rows.map(x => [x.id, x])), ids = new Set(r.rows.map(x => x.id));
+      let changed = false;
+      for (const x of r.rows) {
+        const diff = JSON.stringify(old.get(x.id)) !== JSON.stringify(x), d = details.get(x.id);
+        if (diff) changed = true;
+        // 本文だけの編集もあるので、最終更新（分単位）より前に読んだ中身は捨てる
+        if (d && (diff || d.at < Date.parse(x.edited) + 60e3)) { details.delete(x.id); changed = true; }
+      }
+      // 全部取り直したときは、返ってこなかったページを外す（登録した直後のものは Notion の検索に出るまで残す）
+      const rest = past.rows.filter(x => !ids.has(x.id)), left = full ? rest.filter(x => Date.parse(x.edited) > Date.now() - RECENT) : rest;
+      if (left.length !== rest.length) changed = true;
+      const rows = [...r.rows, ...left];
+      past = { at: full ? Date.now() : past.at, since: r.at, rows, shops: buildShops(rows) };
+      lastSync = Date.now(); savePast();
+      if (changed) { if (loading) await loading; await load(); onChange && onChange(); }   // 行きたい店の写しもそろっている
+      return true;
+    })().finally(() => { pastLoading = null; });
     return pastLoading;
   }
   // リンクを比べる形にする（食べログは店の番号、ほかは http(s)・www・末尾の / と # を除いたもの）
@@ -94,17 +134,16 @@
     const k = linkKey(url), n = norm(name);
     return (k && list.find(s => linkKey(s.url) === k)) || (n && list.find(s => norm(s.name) === n)) || null;
   }
+  // 登録したばかりの記録を、Notion の検索に出てくるのを待たずに控えへ入れる
   function rememberVisit(item, id) {
-    const day = (item.date || '').slice(0, 10) || null, old = findShop(past.shops, item.url, item.name);
-    if (!old && !item.name) return;
-    const s = Object.assign({ count: 0, genres: [], place: '', station: null, url: null, last: null }, old);
-    s.name = item.name || s.name; s.count++;
-    for (const k of ['url', 'station', 'place']) if (item[k]) s[k] = item[k];
-    if (item.genres && item.genres.length) s.genres = item.genres;
-    if (day && (!s.last || day > s.last)) s.last = day;
-    if (id) s.visits = [{ id, day, event: item.event, event_name: item.event_name, people: item.people, price: item.price, food: item.food, review: item.review, talk: item.talk }, ...(s.visits || [])]
-      .sort((a, b) => String(b.day || '').localeCompare(String(a.day || '')));
-    past.shops = [s, ...past.shops.filter(x => x !== old)]; savePast();
+    const old = findShop(past.shops, item.url, item.name) || {}, name = item.name || old.name;
+    if (!id || !name) return;
+    const row = {
+      id, day: (item.date || '').slice(0, 10) || null, event: item.event || null, event_name: item.event_name || '', people: item.people || '',
+      price: item.price == null ? null : item.price, food: item.food || '', review: item.review || '', talk: item.talk || '', start: item.date || null, end: item.date_end || null,
+      name, url: item.url || null, status: '行った', station: item.station || null, place: item.place || '', genres: item.genres || [], reason: '', edited: new Date().toISOString(),
+    };
+    past.rows = [row, ...past.rows.filter(x => x.id !== id)]; past.shops = buildShops(past.rows); savePast();
   }
 
   /* ── 食事の写真 ── */
@@ -258,7 +297,7 @@
         const box = $('.shop-history');
         if (!box.hidden) { box.hidden = true; h.textContent = 'これまでの記録を見る'; return; }
         h.disabled = true; h.textContent = '読み込み中…';
-        await loadPast();
+        if (!past.rows.length) await syncPast();
         const s = findShop(past.shops, canonical(v.url) || v.url, v.name);
         if (!el.contains(box)) return;
         h.disabled = false;
@@ -390,10 +429,10 @@
     $('.pick-new').onclick = go;
     $('.pick-cancel').onclick = host.onClose;
     $('.pick-list').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const s = hits[b.dataset.i]; openForm(host, s.wish ? { wish: s.wish } : s); };
-    if (Date.now() - past.at >= PAST_TTL) state = '行ったお店を読み込み中…';
+    if (!past.rows.length) state = '行ったお店を読み込み中…';
     draw(); q.focus();
     if (!loaded) load().then(() => { if (el.contains(q)) draw(); });
-    loadPast().then(ok => { if (!el.contains(q)) return; state = ok || past.shops.length ? '' : '行ったお店を読み込めませんでした。リンクか店名からは入力できます。'; draw(); });
+    syncPast().then(ok => { if (!el.contains(q)) return; state = ok || past.shops.length ? '' : '行ったお店を読み込めませんでした。リンクか店名からは入力できます。'; draw(); });
   }
 
   /* ── お店タブ ── */
@@ -433,7 +472,7 @@
     $('.shop-view').onclick = e => {
       const b = e.target.closest('[data-v]');
       if (!b || b.dataset.v === view) return;
-      showStatus(b.dataset.v); showPast(); render();
+      showStatus(b.dataset.v); render();
     };
     $('.shop-sort').onchange = e => { filt.sort = e.target.value; shown = PAGE; renderList(); };
     // 「写真を足す」：選んだ写真を、その訪問のページに送る
@@ -455,23 +494,16 @@
       const b = $('.shop-reload');
       if (b.classList.contains('spin')) return;
       b.classList.add('spin');
-      if (view === '行った') {
-        past.at = 0;
-        const ok = await loadPast();
-        ctx.toast(ok ? `行ったお店を${past.shops.length}軒取り直しました` : '取り直せませんでした'); render(); b.classList.remove('spin');
-        return;
-      }
-      try {
-        const r = await ctx.call('shop-sync', { mode: 'wish' });
-        if (r && r.error) ctx.toast(r.message || r.error); else ctx.toast(`行きたい店を${r.wish}件取り直しました`);
-      } catch (e) { ctx.toast('取り直せませんでした：' + (e.message || e)); }
-      finally { await load(); render(); b.classList.remove('spin'); }
+      details.clear();
+      const ok = await syncPast(true);
+      if (ok) await load();
+      ctx.toast(ok ? `Notionから取り直しました（行ったお店${past.shops.length}軒・行きたい店${wishes.length}件）` : '取り直せませんでした');
+      render(); openDetails(); b.classList.remove('spin');
     };
     el.onclick = async e => {
       const o = e.target.closest('[data-open]'), ag = e.target.closest('[data-again]'), ph = e.target.closest('[data-photo]');
       if (o) { openName = openName === o.dataset.open ? null : o.dataset.open; renderList();
-        const s = view === '行った' && past.shops.find(x => x.name === openName);
-        if (openName) loadDetails(s ? s.visits || [] : [{ id: openName }]);
+        openDetails();
         return;
       }
       if (ag) { const s = past.shops.find(x => x.name === ag.dataset.again); if (s) openForm(tabHost, s); return; }
@@ -494,15 +526,26 @@
     };
   }
 
-  // 「行った」の一覧を出すとき、控えが古ければ取り直す
-  function showPast() {
-    if (view !== '行った' || Date.now() - past.at < PAST_TTL) return;
-    loadPast().then(ok => { render(); if (!ok) ctx.toast('行ったお店を読み込めませんでした'); });
+  // 控えを出したまま、裏で Notion の変更を取り込む。変わった分があれば描き直す
+  function refresh() {
+    const b = tabEl.querySelector('.shop-reload');
+    if (b.classList.contains('spin')) return;
+    b.classList.add('spin');
+    syncPast(false, () => { render(); openDetails(); }).then(ok => {
+      b.classList.remove('spin');
+      if (!ok) { ctx.toast('Notionの変更を確認できませんでした。前に読み込んだ内容を出しています'); if (!past.rows.length) renderList(); }
+    });
+  }
+  // 開いているお店の、まだ読んでいない中身を読む
+  function openDetails() {
+    if (!openName) return;
+    const s = view === '行った' && past.shops.find(x => x.name === openName);
+    if (view === '行った' ? s : wishes.some(w => w.id === openName)) loadDetails(s ? s.visits : [{ id: openName }]);
   }
   async function show() {
     if (!tabEl) return;
     readCache();
-    showPast();
+    refresh();
     render();
     await load();
     // 取り込みでページができたのに写しにまだないものは、1件ずつ取り直す

@@ -8,6 +8,7 @@
 //                                 item.wish_id があって「行った」なら、その行きたい店のページを訪問記録に書き換える。
 //                                 食べログのお店で店名・ジャンル・最寄り駅が空のものは、毎朝の取り込みがリンクを読んで埋める
 //     { mode: 'past' }            行ったことのあるお店を1店1行にまとめた一覧（検索・自動入力・「行った」の一覧用）。visits に1回ごとの記録が入る
+//     { mode: 'sync', since }     1ページ1行の一覧。since（前回の返事の at）があれば、それから変わったページだけ。行きたい店の写しもそろえる
 //     { mode: 'detail', ids }     ページの中身（全部の項目と、本文の文字・写真）。いちどに5ページまで
 //     { mode: 'photo', id, data, type }  写真（base64）を1枚、そのページの本文の最後に足す
 //     { mode: 'wish' }            「状態：行きたい」のページを全部取り直す（毎晩・再読み込み）
@@ -84,7 +85,7 @@ async function notion(path: string, opts: { method?: string; body?: unknown } = 
   }
   throw new NotionError(429, 'rate_limited', 'Notion が混み合っています。少しおいてもう一度お試しください')
 }
-async function query(filter: unknown): Promise<any[]> {
+async function query(filter?: unknown): Promise<any[]> {
   const out: any[] = []
   let cursor: string | undefined
   do {
@@ -129,6 +130,21 @@ function toRow(p: any, owner: string) {
     // 写しに並べるのは「行きたい」だけ。行った・削除したページは隠す
     removed: !!(p.in_trash || p.archived || p.is_archived) || status !== '行きたい',
   }
+}
+
+const RECENT = 5 * 60e3   // Notion の検索に出てくるまでの遅れと、最終更新日時が分単位なことを見込む幅
+// 行きたい店の写しをそろえ、一覧から外れたものを隠す（rows は「行きたい」の全部）
+async function saveWishes(db: any, owner: string, rows: any[]) {
+  for (let i = 0; i < rows.length; i += 200) {
+    const { error } = await db.from('shop_items').upsert(rows.slice(i, i + 200), { onConflict: 'id' })
+    if (error) throw error
+  }
+  // 登録した直後のお店は Notion の検索にまだ出ないことがあるので、隠さない
+  const keep = new Set(rows.map((r) => r.id)), old = Date.now() - RECENT
+  const { data: cur } = await db.from('shop_items').select('id,notion_edited_at').eq('user_id', owner).eq('removed', false)
+  const gone = (cur || []).filter((r: any) => !keep.has(r.id) && !(Date.parse(r.notion_edited_at) > old)).map((r: any) => r.id)
+  if (gone.length) await db.from('shop_items').update({ removed: true, synced_at: new Date().toISOString() }).in('id', gone)
+  return { wish: rows.length, hidden: gone.length }
 }
 
 // 1回ごとの訪問（「行った」の一覧で開いたときに見せる分）
@@ -256,17 +272,7 @@ Deno.serve(async (req) => {
 
     if (mode === 'wish') {
       const pages = await query({ property: '状態', select: { equals: '行きたい' } })
-      const rows = pages.map((p) => toRow(p, owner))
-      for (let i = 0; i < rows.length; i += 200) {
-        const { error } = await db.from('shop_items').upsert(rows.slice(i, i + 200), { onConflict: 'id' })
-        if (error) throw error
-      }
-      // 「行きたい」から外れたものを隠す
-      const keep = new Set(rows.map((r) => r.id))
-      const { data: cur } = await db.from('shop_items').select('id').eq('user_id', owner).eq('removed', false)
-      const gone = (cur || []).map((r: any) => r.id).filter((id: string) => !keep.has(id))
-      if (gone.length) await db.from('shop_items').update({ removed: true, synced_at: new Date().toISOString() }).in('id', gone)
-      return json({ wish: rows.length, hidden: gone.length })
+      return json(await saveWishes(db, owner, pages.map((p) => toRow(p, owner))))
     }
 
     if (mode === 'page') {
@@ -301,6 +307,30 @@ Deno.serve(async (req) => {
         if (!s.genres.length) s.genres = r.genres
       }
       return json({ shops: [...shops.values()] })
+    }
+
+    if (mode === 'sync') {
+      const at = new Date(Date.now() - RECENT).toISOString()
+      const t = Date.parse(String(body.since || ''))
+      const since = Number.isNaN(t) ? null : new Date(t).toISOString()
+      const pages = await query(since ? { timestamp: 'last_edited_time', last_edited_time: { on_or_after: since } } : undefined)
+      const pairs = pages.map((p) => ({ p, r: toRow(p, owner) }))
+      const wish = pairs.map((x) => x.r).filter((r) => !r.removed)
+      if (!since) await saveWishes(db, owner, wish)
+      else {
+        if (wish.length) { const { error } = await db.from('shop_items').upsert(wish, { onConflict: 'id' }); if (error) throw error }
+        // 行きたいから行ったに変わったお店を、行きたい店の写しから外す
+        const went = pairs.map((x) => x.r).filter((r) => r.removed).map((r) => r.id)
+        for (let i = 0; i < went.length; i += 100) {
+          const { error } = await db.from('shop_items').update({ removed: true }).eq('user_id', owner).in('id', went.slice(i, i + 100))
+          if (error) throw error
+        }
+      }
+      return json({ at, full: !since, rows: pairs.map(({ p, r }) => {
+        const d = p.properties?.['日付']?.date
+        return { ...toVisit(p, r.visited_on), start: d?.start ?? null, end: d?.end ?? null, name: r.name.trim(), url: r.url, status: r.status,
+          station: r.station, place: r.place, genres: r.genres, reason: r.reason, edited: r.notion_edited_at }
+      }) })
     }
 
     if (mode === 'detail') {
