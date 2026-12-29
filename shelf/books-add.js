@@ -298,6 +298,7 @@
         reset();
         ctx.onCreated && ctx.onCreated(data.item);
         if (media && ctx.refresh) ctx.refresh(data.item.id);
+        if (B.videoThumb(item.url) && ctx.summarize) ctx.summarize(data.item.id);   // 1分ほどかかるので待たない
       } catch (e) {
         ctx.toast('登録できませんでした：' + (e.message || e));
       } finally {
