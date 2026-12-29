@@ -6,33 +6,7 @@
    note from its title/content/tags with {{日付}} etc. filled in. With no
    templates yet, ＋ goes straight to a blank note like before. */
 function isTemplateName(f) { return (f.name || '').trim() === TEMPLATE_FOLDER_NAME; }
-function isUrlsName(f) { return (f.name || '').trim() === URLS_FOLDER_NAME; }
-function urlsFolders() { return folders.filter(isUrlsName); }
-function isUrlsFolderId(id) { return !!id && urlsFolders().some(f => f.id === id); }
-function primaryUrlsFolder() {
-  return urlsFolders().sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1))[0] || null;
-}
-let urlsFolderPromise = null;
-function ensureUrlsFolder() {
-  const existing = primaryUrlsFolder();
-  if (existing) return Promise.resolve(existing.id);
-  if (!urlsFolderPromise) {
-    urlsFolderPromise = (async () => {
-      try {
-        await refreshFolders();
-        const again = primaryUrlsFolder();
-        if (again) return again.id;
-        const { data, error } = await sb.from('folders').insert({ user_id: uid, name: URLS_FOLDER_NAME, sort_order: -3 }).select().single();
-        if (error) throw error;
-        folders.push(data);
-        renderFolders();
-        return data.id;
-      } finally { urlsFolderPromise = null; }
-    })();
-  }
-  return urlsFolderPromise;
-}
-function isBoardName(f) { return (f.name || '').trim() === BOARD_FOLDER_NAME; }
+function isBoardName(f) { return isBoardFolderName(f.name); }
 function boardFolders() { return folders.filter(isBoardName); }
 function isBoardFolderId(id) { return !!id && boardFolders().some(f => f.id === id); }
 function primaryBoardFolder() {
@@ -103,7 +77,7 @@ function dailySortCompare(a, b) {
 function templateFolders() { return folders.filter(isTemplateName); }
 function isTemplateFolderId(id) { return !!id && templateFolders().some(f => f.id === id); }
 function userFolders() {
-  return folders.filter(f => !isTemplateName(f) && !isDailyName(f) && !isUrlsName(f) && !isBoardName(f)).sort((a,b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  return folders.filter(f => !isTemplateName(f) && !isDailyName(f) && !isBoardName(f)).sort((a,b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
 }
 /* The one folder row new template notes get filed under. If two devices ever
    both created the row (first use at the same moment), every folder with this
@@ -195,12 +169,12 @@ function createFromTemplate(tpl) {
   const now = new Date();
   // A note made while browsing テンプレ must not land back in it and turn into
   // another template; elsewhere it follows the current folder, as usual.
-  const realFolder = activeFolder !== FOLDER_ALL && activeFolder !== FOLDER_UNFILED && activeFolder !== FOLDER_TEMPLATE && activeFolder !== FOLDER_DAILY && activeFolder !== FOLDER_URLS && activeFolder !== FOLDER_BOARD;
+  const realFolder = activeFolder !== FOLDER_ALL && activeFolder !== FOLDER_UNFILED && activeFolder !== FOLDER_TEMPLATE && activeFolder !== FOLDER_DAILY && activeFolder !== FOLDER_BOARD;
   newNote({
     title: fillTemplatePlaceholders(tpl.title || '', now),
     content: fillTemplatePlaceholders(tpl.content || '', now),
     theme: tpl.theme || [],
-    folderId: realFolder ? activeFolder : ((activeFolder === FOLDER_DAILY || activeFolder === FOLDER_URLS || activeFolder === FOLDER_BOARD) ? undefined : null)
+    folderId: realFolder ? activeFolder : ((activeFolder === FOLDER_DAILY || activeFolder === FOLDER_BOARD) ? undefined : null)
   });
 }
 
@@ -218,8 +192,6 @@ async function newNote(init) {
     try { folderId = await ensureTemplateFolder(); } catch(e) { folderId = null; }
   } else if (activeFolder === FOLDER_DAILY) {
     try { folderId = await ensureDailyFolder(); } catch(e) { folderId = null; }
-  } else if (activeFolder === FOLDER_URLS) {
-    try { folderId = await ensureUrlsFolder(); } catch(e) { folderId = null; }
   } else if (activeFolder === FOLDER_BOARD) {
     try { folderId = await ensureBoardFolder(); } catch(e) { folderId = null; }
   } else folderId = (activeFolder !== FOLDER_ALL && activeFolder !== FOLDER_UNFILED) ? activeFolder : null;
@@ -347,7 +319,7 @@ function onSearch(v) {
   document.getElementById('s-search-wrap').classList.toggle('has-text', !!v);
   document.getElementById('mob-search-wrap').classList.toggle('has-text', !!v);
   renderGrid();
-  if (currentId && !inTrash) { applyHighlights(); if (urlViewMode) renderUrlView(); }
+  if (currentId && !inTrash) { applyHighlights(); }
 }
 
 function clearSearch() {

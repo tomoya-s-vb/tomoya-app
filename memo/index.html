@@ -12,12 +12,11 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=3">
 <link rel="preconnect" href="https://itvumfppblhirvbuynwt.supabase.co">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
-<script src="../common/app.js?v=2"></script>
+<script src="../common/app.js?v=3"></script>
 <script src="../common/cache.js?v=2"></script>
-<script src="../common/linkify.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="../common/theme.css?v=2">
-<link rel="stylesheet" href="memo.css?v=1">
+<link rel="stylesheet" href="memo.css?v=2">
 </head>
 <body>
 
@@ -146,7 +145,6 @@
         <input id="e-title" placeholder="タイトル…" oninput="onEdit()">
         <span id="e-status"></span>
         <span id="e-count-wrap"><button type="button" id="e-squash" onmousedown="event.preventDefault()" onclick="squashSelection()" title="選択範囲のスペース・改行をすべて削除して1行にする" style="display:none">⤢ 詰める</button><span id="e-charcount">0字</span></span>
-        <button class="ebtn" id="btn-edit" onclick="toggleUrlEdit()" style="display:none" title="編集 / リンク表示の切り替え">🖊<span class="ebtn-label">編集</span></button>
         <button class="ebtn" id="btn-focus" onclick="toggleFocusMode()" title="集中モード">😌<span class="ebtn-label">集中</span></button>
         <button class="ebtn" id="btn-links" onclick="showLinksPopup()" title="リンク">🔗<span class="ebtn-label">リンク</span></button>
         <button class="ebtn" id="btn-duplicate" onclick="duplicateCurrentNote()" title="複製">📄<span class="ebtn-label">複製</span></button>
@@ -171,7 +169,6 @@
       </div>
       <div id="e-body">
         <div id="e-wrap">
-          <div id="e-view"></div>
           <div id="e-hl" aria-hidden="true"></div>
           <textarea id="e-input"
             placeholder="ここにメモを書いてください…"
@@ -246,13 +243,13 @@
   </div>
 </div>
 
-<script src="memo-app.js?v=3"></script>
+<script src="memo-app.js?v=4"></script>
 <script src="memo-ai.js?v=1"></script>
-<script src="memo-sync.js?v=2"></script>
-<script src="memo-list.js?v=3"></script>
-<script src="memo-editor.js?v=2"></script>
-<script src="memo-tools.js?v=1"></script>
-<script src="memo-actions.js?v=2"></script>
+<script src="memo-sync.js?v=3"></script>
+<script src="memo-list.js?v=4"></script>
+<script src="memo-editor.js?v=3"></script>
+<script src="memo-tools.js?v=2"></script>
+<script src="memo-actions.js?v=3"></script>
 <script src="memo-start.js?v=2"></script>
 </body>
 </html>

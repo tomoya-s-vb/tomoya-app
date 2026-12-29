@@ -367,7 +367,6 @@ function refreshOpenEditorIfIdle() {
   if (!note) return;
   document.getElementById('e-title').value = note.title || '';
   document.getElementById('e-input').value = note.content || '';
-  if (urlViewMode) renderUrlView();
   currentTags = [...(note.theme || [])];
   renderTagChips();
   updateCharCount();

@@ -200,7 +200,6 @@ html, body { height: 100%; font-family: var(--sans); background: var(--bg); colo
 #e-hl.on { display: block; }
 #e-hl mark { background: var(--diff); color: transparent; border-radius: 2px; }
 #e-hl mark.s { background: var(--search-hl); }
-#e-view mark { background: var(--search-hl); color: inherit; border-radius: 2px; }
 #e-input {
   position: relative; z-index: 1;
   flex: 1; padding: 20px 24px; border: none; background: none; resize: none;
@@ -208,11 +207,6 @@ html, body { height: 100%; font-family: var(--sans); background: var(--bg); colo
   color: var(--text); outline: none; overflow-y: auto;
 }
 #e-input::placeholder { color: var(--text3); }
-/* Clickable-links view (🔗URLs folder notes) */
-#e-view { display: none; flex: 1; padding: 20px 24px; font-size: 14px; line-height: 1.85; font-family: var(--mono); font-weight: 300; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; }
-#e-view a { color: var(--green); text-decoration: underline; }
-#editor-card.url-view #e-view { display: block; }
-#editor-card.url-view #e-input, #editor-card.url-view #e-hl { display: none !important; }
 
 /* Dialog */
 #dialog-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 99; align-items: center; justify-content: center; }
@@ -389,5 +383,5 @@ html, body { height: 100%; font-family: var(--sans); background: var(--bg); colo
   #e-count-wrap { position: absolute; top: 38px; right: 18px; background: var(--surface); padding: 2px 7px; border-radius: 5px; z-index: 5; }
 
   /* Prevent iOS Safari auto-zoom on focus (needs >=16px font-size on inputs) */
-  #search-input, #mob-search-input, #e-title, #e-tag-input, #e-input, #e-hl, #e-view { font-size: 16px; }
+  #search-input, #mob-search-input, #e-title, #e-tag-input, #e-input, #e-hl { font-size: 16px; }
 }
