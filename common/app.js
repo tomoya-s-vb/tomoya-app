@@ -6,6 +6,9 @@ const SUPABASE_ANON_KEY = 'sb_publishable_iOkh_MHaXukHHDHV8d8Shw__rwczL54';   //
 /* ログイン状態が端末に保存される名前（supabase-js の決まり） */
 const AUTH_TOKEN_KEY = 'sb-' + new URL(SUPABASE_URL).hostname.split('.')[0] + '-auth-token';
 
+/* メモのこのフォルダに入れたメモを、掲示板（board/）に出す。メモと掲示板の両方で使う */
+const BOARD_FOLDER_NAME = '📋掲示板';
+
 /* cache:'no-store'：データの読み込みに、ブラウザが覚えた古い内容を使わせない */
 function createSb() {
   return window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

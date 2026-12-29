@@ -117,6 +117,7 @@ function renderFolders() {
   desktop.innerHTML = '';
   desktop.appendChild(buildFolderRow({ id: FOLDER_DAILY, name: DAILY_FOLDER_NAME }, true));
   desktop.appendChild(buildFolderRow({ id: FOLDER_URLS, name: URLS_FOLDER_NAME }, true));
+  desktop.appendChild(buildFolderRow({ id: FOLDER_BOARD, name: BOARD_FOLDER_NAME }, true));
   sorted.forEach((f, i) => desktop.appendChild(buildFolderRow(f, false, i === 0, i === sorted.length - 1)));
   desktop.appendChild(buildFolderRow({ id: FOLDER_TEMPLATE, name: TEMPLATE_FOLDER_NAME }, true));
   desktop.appendChild(buildFolderRow({ id: FOLDER_UNFILED, name: '未分類' }, true));
@@ -126,6 +127,7 @@ function renderFolders() {
   mobile.innerHTML = '';
   mobile.appendChild(buildFolderChip({ id: FOLDER_DAILY, name: DAILY_FOLDER_NAME }));
   mobile.appendChild(buildFolderChip({ id: FOLDER_URLS, name: URLS_FOLDER_NAME }));
+  mobile.appendChild(buildFolderChip({ id: FOLDER_BOARD, name: BOARD_FOLDER_NAME }));
   sorted.forEach(f => mobile.appendChild(buildFolderChip(f)));
   mobile.appendChild(buildFolderChip({ id: FOLDER_TEMPLATE, name: TEMPLATE_FOLDER_NAME }));
   mobile.appendChild(buildFolderChip({ id: FOLDER_UNFILED, name: '未分類' }));
@@ -154,6 +156,10 @@ function renderFolderSelect(currentFolderId) {
   urlsOpt.value = FOLDER_URLS;
   urlsOpt.textContent = URLS_FOLDER_NAME;
   sel.appendChild(urlsOpt);
+  const boardOpt = document.createElement('option');
+  boardOpt.value = FOLDER_BOARD;
+  boardOpt.textContent = BOARD_FOLDER_NAME;
+  sel.appendChild(boardOpt);
   userFolders().forEach(f => {
     const opt = document.createElement('option');
     opt.value = f.id;
@@ -164,7 +170,7 @@ function renderFolderSelect(currentFolderId) {
   tplOpt.value = FOLDER_TEMPLATE;
   tplOpt.textContent = TEMPLATE_FOLDER_NAME;
   sel.appendChild(tplOpt);
-  sel.value = isTemplateFolderId(currentFolderId) ? FOLDER_TEMPLATE : isDailyFolderId(currentFolderId) ? FOLDER_DAILY : isUrlsFolderId(currentFolderId) ? FOLDER_URLS : (currentFolderId || '');
+  sel.value = isTemplateFolderId(currentFolderId) ? FOLDER_TEMPLATE : isDailyFolderId(currentFolderId) ? FOLDER_DAILY : isUrlsFolderId(currentFolderId) ? FOLDER_URLS : isBoardFolderId(currentFolderId) ? FOLDER_BOARD : (currentFolderId || '');
   updateUrlModeUI();
 }
 
@@ -247,7 +253,7 @@ function startRenameFolder(folder, nameEl) {
     if (committed) return;
     committed = true;
     let newName = input.value.trim() || folder.name;
-    if (newName === TEMPLATE_FOLDER_NAME || newName === DAILY_FOLDER_NAME || newName === URLS_FOLDER_NAME) newName = folder.name; // reserved for the built-in folder
+    if (newName === TEMPLATE_FOLDER_NAME || newName === DAILY_FOLDER_NAME || newName === URLS_FOLDER_NAME || newName === BOARD_FOLDER_NAME) newName = folder.name; // reserved for the built-in folder
     if (newName !== folder.name) {
       folder.name = newName;
       try { await sb.from('folders').update({ name: newName }).eq('id', folder.id); }
@@ -309,6 +315,7 @@ async function createFolder(name) {
   if (name === TEMPLATE_FOLDER_NAME) { selectFolder(FOLDER_TEMPLATE); return; } // already built in
   if (name === DAILY_FOLDER_NAME) { selectFolder(FOLDER_DAILY); return; }
   if (name === URLS_FOLDER_NAME) { selectFolder(FOLDER_URLS); return; }
+  if (name === BOARD_FOLDER_NAME) { selectFolder(FOLDER_BOARD); return; }
   const maxOrder = folders.reduce((m,f) => Math.max(m, f.sort_order ?? 0), 0);
   try {
     const { data, error } = await sb.from('folders').insert({ user_id: uid, name, sort_order: maxOrder + 1 }).select().single();
@@ -329,6 +336,9 @@ async function assignToFolder(id, folderId) {
   } else if (folderId === FOLDER_URLS) {
     try { folderId = await ensureUrlsFolder(); }
     catch(e) { console.error('urls folder unavailable', e); return; }
+  } else if (folderId === FOLDER_BOARD) {
+    try { folderId = await ensureBoardFolder(); }
+    catch(e) { console.error('board folder unavailable', e); return; }
   } else if (folderId === FOLDER_DAILY) {
     try { folderId = await ensureDailyFolder(); }
     catch(e) { console.error('daily folder unavailable', e); return; }
@@ -361,7 +371,7 @@ function isMobileLayout() {
 
 function sortGroup(list) {
   if ((activeFolder === FOLDER_DAILY || activeFolder === FOLDER_URLS) && !inTrash) return list.sort(dailySortCompare);
-  if (activeFolder === FOLDER_TEMPLATE && !inTrash) return list.sort(nameSortCompare);
+  if ((activeFolder === FOLDER_TEMPLATE || activeFolder === FOLDER_BOARD) && !inTrash) return list.sort(nameSortCompare);
   return list.sort((a,b) => new Date(b.updated_at) - new Date(a.updated_at));
 }
 
@@ -727,7 +737,7 @@ async function togglePin(id) {
 let ptrDrag = null; // { id, sourceItem }
 
 function wireDrag(item, n) {
-  if (inTrash || activeFolder === FOLDER_DAILY || activeFolder === FOLDER_URLS || activeFolder === FOLDER_TEMPLATE) return; // fixed orders
+  if (inTrash || activeFolder === FOLDER_DAILY || activeFolder === FOLDER_URLS || activeFolder === FOLDER_BOARD || activeFolder === FOLDER_TEMPLATE) return; // fixed orders
   item.classList.add('drag-enabled');
   item.addEventListener('pointerdown', e => {
     if (e.target.closest('.pin-btn')) return;
