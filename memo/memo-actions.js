@@ -32,6 +32,32 @@ function ensureUrlsFolder() {
   }
   return urlsFolderPromise;
 }
+function isBoardName(f) { return (f.name || '').trim() === BOARD_FOLDER_NAME; }
+function boardFolders() { return folders.filter(isBoardName); }
+function isBoardFolderId(id) { return !!id && boardFolders().some(f => f.id === id); }
+function primaryBoardFolder() {
+  return boardFolders().sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1))[0] || null;
+}
+let boardFolderPromise = null;
+function ensureBoardFolder() {
+  const existing = primaryBoardFolder();
+  if (existing) return Promise.resolve(existing.id);
+  if (!boardFolderPromise) {
+    boardFolderPromise = (async () => {
+      try {
+        await refreshFolders();
+        const again = primaryBoardFolder();
+        if (again) return again.id;
+        const { data, error } = await sb.from('folders').insert({ user_id: uid, name: BOARD_FOLDER_NAME, sort_order: -4 }).select().single();
+        if (error) throw error;
+        folders.push(data);
+        renderFolders();
+        return data.id;
+      } finally { boardFolderPromise = null; }
+    })();
+  }
+  return boardFolderPromise;
+}
 function isDailyName(f) { return (f.name || '').trim() === DAILY_FOLDER_NAME; }
 function dailyFolders() { return folders.filter(isDailyName); }
 function isDailyFolderId(id) { return !!id && dailyFolders().some(f => f.id === id); }
@@ -77,7 +103,7 @@ function dailySortCompare(a, b) {
 function templateFolders() { return folders.filter(isTemplateName); }
 function isTemplateFolderId(id) { return !!id && templateFolders().some(f => f.id === id); }
 function userFolders() {
-  return folders.filter(f => !isTemplateName(f) && !isDailyName(f) && !isUrlsName(f)).sort((a,b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  return folders.filter(f => !isTemplateName(f) && !isDailyName(f) && !isUrlsName(f) && !isBoardName(f)).sort((a,b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
 }
 /* The one folder row new template notes get filed under. If two devices ever
    both created the row (first use at the same moment), every folder with this
@@ -169,12 +195,12 @@ function createFromTemplate(tpl) {
   const now = new Date();
   // A note made while browsing テンプレ must not land back in it and turn into
   // another template; elsewhere it follows the current folder, as usual.
-  const realFolder = activeFolder !== FOLDER_ALL && activeFolder !== FOLDER_UNFILED && activeFolder !== FOLDER_TEMPLATE && activeFolder !== FOLDER_DAILY && activeFolder !== FOLDER_URLS;
+  const realFolder = activeFolder !== FOLDER_ALL && activeFolder !== FOLDER_UNFILED && activeFolder !== FOLDER_TEMPLATE && activeFolder !== FOLDER_DAILY && activeFolder !== FOLDER_URLS && activeFolder !== FOLDER_BOARD;
   newNote({
     title: fillTemplatePlaceholders(tpl.title || '', now),
     content: fillTemplatePlaceholders(tpl.content || '', now),
     theme: tpl.theme || [],
-    folderId: realFolder ? activeFolder : ((activeFolder === FOLDER_DAILY || activeFolder === FOLDER_URLS) ? undefined : null)
+    folderId: realFolder ? activeFolder : ((activeFolder === FOLDER_DAILY || activeFolder === FOLDER_URLS || activeFolder === FOLDER_BOARD) ? undefined : null)
   });
 }
 
@@ -194,6 +220,8 @@ async function newNote(init) {
     try { folderId = await ensureDailyFolder(); } catch(e) { folderId = null; }
   } else if (activeFolder === FOLDER_URLS) {
     try { folderId = await ensureUrlsFolder(); } catch(e) { folderId = null; }
+  } else if (activeFolder === FOLDER_BOARD) {
+    try { folderId = await ensureBoardFolder(); } catch(e) { folderId = null; }
   } else folderId = (activeFolder !== FOLDER_ALL && activeFolder !== FOLDER_UNFILED) ? activeFolder : null;
   const localNote = {
     id, user_id: uid, title, content, theme, pinned: false, folder_id: folderId,

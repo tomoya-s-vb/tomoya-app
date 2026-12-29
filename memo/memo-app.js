@@ -51,6 +51,9 @@ const DAILY_FOLDER_NAME = '🌟Daily';
    title ordering; its notes open in a clickable-links view (see setUrlView). */
 const FOLDER_URLS = '__urls__';
 const URLS_FOLDER_NAME = '🔗URLs';
+/* FOLDER_BOARD: fourth built-in. Its notes are what the 掲示板 tab of Tomoya
+   App (board/) shows, read-only; here they are edited like any other note. */
+const FOLDER_BOARD = '__board__';
 let folders = [];
 let activeFolder = FOLDER_DAILY; // default view after (re)load
 
@@ -101,6 +104,7 @@ function noteMatchesFolderFilter(n) {
   if (activeFolder === FOLDER_TEMPLATE) return isTemplateFolderId(n.folder_id);
   if (activeFolder === FOLDER_DAILY) return isDailyFolderId(n.folder_id);
   if (activeFolder === FOLDER_URLS) return isUrlsFolderId(n.folder_id);
+  if (activeFolder === FOLDER_BOARD) return isBoardFolderId(n.folder_id);
   return n.folder_id === activeFolder;
 }
 

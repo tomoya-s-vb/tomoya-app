@@ -1,4 +1,4 @@
-/* 前回の内容を端末に控えておき、開いた瞬間に出すための道具。家計簿・学習・メモの本体で、app.js のあとに読み込む。
+/* 前回の内容を端末に控えておき、開いた瞬間に出すための道具。家計簿・学習・掲示板・メモの本体で、app.js のあとに読み込む。
    流れ：控えを出す（操作は止めておく）→ ログインの確認と読み込みが終わったら、最新に差し替えて操作できるようにする。
    控えは IndexedDB に置く。localStorage は約5MBを全アプリで分け合っていて、あふれると書きかけのメモの下書きが保存できなくなるため。
    控えは速く見せるためだけのもの。読めない・書けないときも、控えなしでこれまでどおり動く。 */
@@ -29,14 +29,17 @@ const AppCache = (() => {
   };
 })();
 
-/* 控えを出している間の状態。古い内容を編集・保存しないよう、lock の要素を操作できなくする */
+/* 控えを出している間の状態。古い内容を編集・保存しないよう、lock の要素を操作できなくする
+   （掲示板のように見るだけのページは lock を渡さない。止めずに見られる） */
 const AppStale = {
   shown: false, done: false, failed: false, locked: [], timer: null,
   begin(lock) {
     this.shown = true;
-    this.locked = [...document.querySelectorAll(lock)];
-    this.locked.forEach(el => { el.inert = true; });
-    window.addEventListener('keydown', this.stopKey, true);
+    if (lock) {
+      this.locked = [...document.querySelectorAll(lock)];
+      this.locked.forEach(el => { el.inert = true; });
+      window.addEventListener('keydown', this.stopKey, true);
+    }
     this.timer = setTimeout(() => this.note('最新の内容を読み込んでいます…'), 400);   // すぐ終わるときは出さない
   },
   stopKey(e) { if (!(e.target.closest && e.target.closest('#stale-note'))) e.stopImmediatePropagation(); },   // キー操作（ショートカット）も止める

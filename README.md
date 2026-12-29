@@ -1,7 +1,7 @@
 # Tomoya App
 
-智也が自分用に作っている4つのウェブアプリです。GitHub Pages で公開しています。
-スマホのホーム画面に追加して使う前提です。本棚・家計簿・学習の3つは「Tomoya App」という1つのアプリにまとめてあり、画面下のタブで行き来します。
+智也が自分用に作っているウェブアプリです。GitHub Pages で公開しています。
+スマホのホーム画面に追加して使う前提です。本棚・家計簿・学習・掲示板の4つは「Tomoya App」という1つのアプリにまとめてあり、画面下のタブで行き来します。
 入口は [app/](https://tomoya-s-vb.github.io/tomoya-app/app/) で、前回使っていたアプリが開きます（初めてのときは本棚）。
 メモは別のアプリのままで、「本体」と「クイックメモ」を別々のアイコンにできます。家計簿のクイック入力は本体の1画面、本の追加は本体の「追加」タブです。
 
@@ -11,6 +11,7 @@
 | Tomoya Budget（budget/） | 家計簿。明細の取り込み・分類・集計・グラフ、給与明細とインフラ | [budget/](https://tomoya-s-vb.github.io/tomoya-app/budget/) | [budget/quick.html](https://tomoya-s-vb.github.io/tomoya-app/budget/quick.html)（本体の左上「＋ クイック入力」から開く） |
 | Tomoya Study（study/） | 毎日の学習の記録 | [study/](https://tomoya-s-vb.github.io/tomoya-app/study/) | なし（以前の「クイック報告」は廃止。あとで作り直す予定） |
 | Tomoya Shelf（shelf/） | 本棚。Notion のインプットリストを表紙で並べる。タブは本棚（本だけ）・メディア（本以外）・食事処・持ち物。追加・編集・読書メモ・集計（前の books/ を開いても shelf/ に移る） | [shelf/](https://tomoya-s-vb.github.io/tomoya-app/shelf/) | 本体の「追加」タブ（Amazon のリンクか ISBN を貼る）。食事の記録は「食事処」タブの「＋ 記録する」 |
+| 掲示板（board/） | メモの「📋掲示板」フォルダに入れたメモを並べて見るだけのページ。ルーティンなど、たまに見返す情報を置く。直すのはメモの側 | [board/](https://tomoya-s-vb.github.io/tomoya-app/board/) | なし |
 
 いちばん上の `index.html` は、前の URL（memo がいちばん上にあったころ）から来た人を `memo/` に移すためのページです。
 
@@ -21,11 +22,12 @@ index.html               前の URL から memo/ へ移すページ
 common/
   theme.css              全ページ共通の色・文字・ログイン画面
   app.js                 全ページ共通の接続先・公開用の鍵・ログイン・小さな道具
-  cache.js               家計簿・学習・メモの前回の内容を端末に控えて、開いた瞬間に出す仕組み
-  tabs.js, tabs.css      本棚・家計簿・学習を行き来する画面下のタブ（メモでは使わない）
+  linkify.js             本文の URL を押せるリンクにする（メモの 🔗URLs と掲示板で使う）
+  cache.js               家計簿・学習・掲示板・メモの前回の内容を端末に控えて、開いた瞬間に出す仕組み
+  tabs.js, tabs.css      本棚・家計簿・学習・掲示板を行き来する画面下のタブ（メモでは使わない）
 app/
   index.html             「Tomoya App」の入口。前回使っていたアプリを開くだけのページ
-  manifest.json, icon-*  本棚・家計簿・学習で共通の、ホーム画面用のアイコンと設定
+  manifest.json, icon-*  本棚・家計簿・学習・掲示板で共通の、ホーム画面用のアイコンと設定
 memo/
   index.html             本体の画面の部品（HTML）
   memo.css               見た目
@@ -60,6 +62,10 @@ study/
   index.html             本体
   study-core.js          集計など、画面に依存しない処理
   sql/                   データベースの設定（記録用の写し）
+board/
+  index.html             画面の部品（HTML）
+  board.css              見た目
+  board.js               読み込みと表示（書き込みはしない）
 books/
   index.html, quick.html 前の URL（ホーム画面のアイコンや共有メニュー）から来た人を shelf/ に移すだけのページ
 shelf/
@@ -82,12 +88,13 @@ shelf/
 
 ## データの置き場所
 
-- 4つのアプリとも、同じ Supabase プロジェクト「tomoya-app」にデータを置いています。
+- どのアプリも、同じ Supabase プロジェクト「tomoya-app」にデータを置いています。
 - ログインはメールとパスワード（Supabase Auth）です。
 - テーブルはアプリごとに分かれています。
   - メモ: `notes`, `folders`, `trash`, `user_settings`、添付ファイルは Storage の `attachments`
   - 家計簿: `budget_` で始まるテーブル
   - 学習: `study_` で始まるテーブル
+  - 掲示板: 専用のテーブルはなく、メモの `folders` と `notes` を読むだけ
   - 本棚: `book_` で始まるテーブル、表紙は Storage の `book-covers`（非公開）
 - 本棚だけは、正本が Notion のインプットリストです。`book_items` は表示を速くするための写しで、ブラウザからは読むだけ。
   書き込み（追加・編集・読書メモの反映）は Edge Function が Notion に書き、写しを取り直します。
@@ -104,7 +111,7 @@ shelf/
 - ページに書いてあるのは公開用の鍵（publishable key）だけです。管理用の鍵（service_role など）はリポジトリに入れないでください。
 - 端末の中には、次のものを置いています。
   - localStorage：表示の設定、書きかけの下書き、本棚とクイック入力の控え
-  - IndexedDB（`tomoya-cache`）：家計簿（直近13か月ほどの明細など）・学習・メモの前回の内容の控え。開いた瞬間に出すためだけのもので、最新がそろうまで操作は止まります。どのアプリでログアウトしても、3つとも消えます。
+  - IndexedDB（`tomoya-cache`）：家計簿（直近13か月ほどの明細など）・学習・掲示板・メモの前回の内容の控え。開いた瞬間に出すためだけのもので、最新がそろうまで操作は止まります（見るだけの掲示板は止めません）。どのアプリでログアウトしても、全部消えます。
 
 ## データベースを作り直すとき
 

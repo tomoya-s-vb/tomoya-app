@@ -1,4 +1,4 @@
-/* 本棚・家計簿・学習で共通の、画面下のタブ（部品は tabs.js が作る）。直したら読み込む側の ?v= を上げる。
+/* 本棚・家計簿・学習・掲示板で共通の、画面下のタブ（部品は tabs.js が作る）。直したら読み込む側の ?v= を上げる。
    重なりの順：ページの中身・ヘッダー（〜10）＜ このタブ（20）＜ 編集画面など（30〜） */
 :root { --tabs-h: calc(52px + env(safe-area-inset-bottom)); }
 .app-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; height: var(--tabs-h);
