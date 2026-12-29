@@ -1,13 +1,15 @@
 # Tomoya App
 
 智也が自分用に作っている4つのウェブアプリです。GitHub Pages で公開しています。
-スマホのホーム画面に追加して使う前提です。メモと学習は「本体」と「クイック入力」を別々のアイコンにできます。家計簿のクイック入力は本体と同じアプリの1画面で、本の追加は本体の「追加」タブです。
+スマホのホーム画面に追加して使う前提です。本棚・家計簿・学習の3つは「Tomoya App」という1つのアプリにまとめてあり、画面下のタブで行き来します。
+入口は [app/](https://tomoya-s-vb.github.io/tomoya-app/app/) で、前回使っていたアプリが開きます（初めてのときは本棚）。
+メモは別のアプリのままで、「本体」と「クイックメモ」を別々のアイコンにできます。家計簿のクイック入力は本体の1画面、本の追加は本体の「追加」タブです。
 
 | アプリ | 内容 | 本体 | クイック入力 |
 | --- | --- | --- | --- |
 | Tomoya Memo（memo/） | メモ。フォルダ・タグ・添付・ゴミ箱。日記の下書きもここに書く | [memo/](https://tomoya-s-vb.github.io/tomoya-app/memo/) | [memo/quick.html](https://tomoya-s-vb.github.io/tomoya-app/memo/quick.html) |
 | Tomoya Budget（budget/） | 家計簿。明細の取り込み・分類・集計・グラフ、給与明細とインフラ | [budget/](https://tomoya-s-vb.github.io/tomoya-app/budget/) | [budget/quick.html](https://tomoya-s-vb.github.io/tomoya-app/budget/quick.html)（本体の左上「＋ クイック入力」から開く） |
-| Tomoya Study（study/） | 毎日の学習の記録 | [study/](https://tomoya-s-vb.github.io/tomoya-app/study/) | [study/quick.html](https://tomoya-s-vb.github.io/tomoya-app/study/quick.html) |
+| Tomoya Study（study/） | 毎日の学習の記録 | [study/](https://tomoya-s-vb.github.io/tomoya-app/study/) | なし（以前の「クイック報告」は廃止。あとで作り直す予定） |
 | Tomoya Shelf（shelf/） | 本棚。Notion のインプットリストを表紙で並べる。タブは本棚（本だけ）・メディア（本以外）・食事処・持ち物。追加・編集・読書メモ・集計（前の books/ を開いても shelf/ に移る） | [shelf/](https://tomoya-s-vb.github.io/tomoya-app/shelf/) | 本体の「追加」タブ（Amazon のリンクか ISBN を貼る）。食事の記録は「食事処」タブの「＋ 記録する」 |
 
 いちばん上の `index.html` は、前の URL（memo がいちばん上にあったころ）から来た人を `memo/` に移すためのページです。
@@ -19,6 +21,10 @@ index.html               前の URL から memo/ へ移すページ
 common/
   theme.css              全ページ共通の色・文字・ログイン画面
   app.js                 全ページ共通の接続先・公開用の鍵・ログイン・小さな道具
+  tabs.js, tabs.css      本棚・家計簿・学習を行き来する画面下のタブ（メモでは使わない）
+app/
+  index.html             「Tomoya App」の入口。前回使っていたアプリを開くだけのページ
+  manifest.json, icon-*  本棚・家計簿・学習で共通の、ホーム画面用のアイコンと設定
 memo/
   index.html             本体の画面の部品（HTML）
   memo.css               見た目
@@ -47,14 +53,11 @@ budget/
   budget-records.js      給与明細とインフラ
   budget-charts.js       グラフ
   quick.html             クイック入力（本体と同じアプリの1画面。左上の「← ホーム」と本体の「＋ クイック入力」で行き来する）
-  manifest.json, icon-*  ホーム画面用のアイコンと設定
   sql/                   データベースの設定（001〜010、記録用の写し）
   gas/aupay-mail.gs      au PAY の利用通知メールを家計簿に送る Google Apps Script
 study/
   index.html             本体
-  quick.html             クイック報告
-  study-core.js          本体とクイック報告で共通の処理
-  manifest*.json, icon-* ホーム画面用のアイコンと設定
+  study-core.js          集計など、画面に依存しない処理
   sql/                   データベースの設定（記録用の写し）
 books/
   index.html, quick.html 前の URL（ホーム画面のアイコンや共有メニュー）から来た人を shelf/ に移すだけのページ
@@ -69,7 +72,6 @@ shelf/
   books-shops.js         食事処タブ（「＋ 記録する」、行きたい店、行った店）と、追加に食べログのリンクを貼ったときの登録画面
   books-items.js         持ち物タブ（欲しい・持っている・手放した）
   books-movies.js        映画・舞台の登録画面
-  manifest.json, icon-*  ホーム画面用のアイコンと設定
   sql/                   データベースの設定（001〜010、記録用の写し）
   functions/             Supabase の Edge Function（book-sync・book-lookup・book-write・book-notes-push・book-webhook・shop-sync・item-sync・movie-lookup・media-lookup）
 ```

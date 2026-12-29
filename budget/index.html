@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#f5f4f0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141412" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Tomoya Budget">
+<meta name="apple-mobile-web-app-title" content="Tomoya App">
 <title>Tomoya Budget</title>
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-180.png?v=3">
+<link rel="manifest" href="../app/manifest.json">
+<link rel="apple-touch-icon" href="../app/icon-180.png?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="preconnect" href="https://itvumfppblhirvbuynwt.supabase.co">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
@@ -20,10 +20,11 @@
 <script src="budget-records.js?v=6"></script>
 <link rel="stylesheet" href="../common/theme.css?v=1">
 <link rel="stylesheet" href="budget.css?v=1">
+<link rel="stylesheet" href="../common/tabs.css?v=1">
 </head>
 <body>
 
-<div id="login-screen">
+<div id="login-screen" class="hide">
   <div id="login-box">
     <h1>Tomoya Budget</h1>
     <p>メモアプリと同じアカウントでログイン</p>
@@ -242,6 +243,8 @@
   </main>
 </div>
 
+<script src="../common/tabs.js?v=1"></script>
+
 <div id="editor-back" onclick="closeEditor()"></div>
 <aside id="editor"></aside>
 <div id="toast"></div>
@@ -251,6 +254,6 @@
 <script src="budget-tx.js?v=1"></script>
 <script src="budget-import.js?v=1"></script>
 <script src="budget-rules.js?v=1"></script>
-<script src="budget-start.js?v=1"></script>
+<script src="budget-start.js?v=2"></script>
 </body>
 </html>

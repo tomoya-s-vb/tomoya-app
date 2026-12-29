@@ -6,18 +6,19 @@
 <title>クイック入力</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Tomoya Budget">
+<meta name="apple-mobile-web-app-title" content="Tomoya App">
 <meta name="theme-color" content="#f5f4f0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141412" media="(prefers-color-scheme: dark)">
 <!-- 本体（index.html）と同じアプリの1画面として扱う（クイック入力だけの別アプリにはしない） -->
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-180.png?v=3">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=3">
+<link rel="manifest" href="../app/manifest.json">
+<link rel="apple-touch-icon" href="../app/icon-180.png?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="preconnect" href="https://itvumfppblhirvbuynwt.supabase.co">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <script src="../common/app.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js" defer></script>
 <link rel="stylesheet" href="../common/theme.css?v=1">
+<link rel="stylesheet" href="../common/tabs.css?v=1">
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-tap-highlight-color: transparent; }
@@ -156,6 +157,8 @@ button { cursor: pointer; }
     <div id="recent-list"><div class="r-empty">読み込み中…</div></div>
   </div>
 </div>
+
+<script src="../common/tabs.js?v=1"></script>
 
 <script>
 /* 起動を速くするため、前回のログイン情報が端末にあれば、Supabase の読み込みを待たずに入力画面を出す

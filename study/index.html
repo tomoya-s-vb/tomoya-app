@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#f5f4f0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141412" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Tomoya Study">
+<meta name="apple-mobile-web-app-title" content="Tomoya App">
 <title>Tomoya Study</title>
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-180.png?v=3">
+<link rel="manifest" href="../app/manifest.json">
+<link rel="apple-touch-icon" href="../app/icon-180.png?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="preconnect" href="https://itvumfppblhirvbuynwt.supabase.co">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
@@ -17,6 +17,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js"></script>
 <script src="study-core.js?v=1"></script>
 <link rel="stylesheet" href="../common/theme.css?v=1">
+<link rel="stylesheet" href="../common/tabs.css?v=1">
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
@@ -231,7 +232,7 @@ h3 { font-size: 13px; font-weight: 500; margin: 0 0 10px; color: var(--text2); }
 </head>
 <body>
 
-<div id="login-screen">
+<div id="login-screen" class="hide">
   <div id="login-box">
     <h1>Tomoya Study</h1>
     <p>メモアプリと同じアカウントでログイン</p>
@@ -253,7 +254,6 @@ h3 { font-size: 13px; font-weight: 500; margin: 0 0 10px; color: var(--text2); }
     </nav>
     <div class="hdr-right">
       <span id="user-email"></span>
-      <a class="ghost" href="quick.html" title="スマホから手早く報告するページ（ホーム画面に追加して使えます）">✎ クイック報告</a>
       <button class="ghost" onclick="doLogout()">ログアウト</button>
     </div>
   </header>
@@ -344,11 +344,6 @@ h3 { font-size: 13px; font-weight: 500; margin: 0 0 10px; color: var(--text2); }
         <button class="ghost" onclick="downloadCsv()">報告を CSV でダウンロード</button>
       </div>
       <div class="card">
-        <h3>スマホから報告する</h3>
-        <p class="muted" style="margin-bottom:10px">項目を選んで量と成果を入れるだけの、報告専用のページです。スマホで開いて「ホーム画面に追加」すると、鉛筆のアイコンからすぐ報告できます。</p>
-        <a class="ghost" href="quick.html" style="display:inline-block">✎ クイック報告を開く</a>
-      </div>
-      <div class="card">
         <h3>アカウント</h3>
         <p class="muted" style="margin-bottom:10px"><span id="acct-email"></span>（メモ・家計簿と同じアカウント）</p>
         <button class="ghost" onclick="doLogout()">ログアウト</button>
@@ -356,6 +351,8 @@ h3 { font-size: 13px; font-weight: 500; margin: 0 0 10px; color: var(--text2); }
     </section>
   </main>
 </div>
+
+<script src="../common/tabs.js?v=1"></script>
 
 <div id="sheet-back" onclick="closeSheet()"></div>
 <aside id="sheet" role="dialog" aria-modal="true"></aside>
@@ -971,9 +968,12 @@ let lastDay = today();
 setInterval(() => { if (!uid) return; const t = today(); if (view === 'today' && !document.getElementById('sheet').classList.contains('show')) { if (t !== lastDay) recompute(); renderToday(); } lastDay = t; }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && uid && view === 'today' && !editing) renderToday(); });
 
+/* ログイン画面は、ログインしていないとわかってから出す（タブで切り替えるたびに一瞬出るのを防ぐ） */
 (async () => {
-  const { data } = await sb.auth.getSession();
-  if (data.session) enterApp(data.session.user);
+  let session = null;
+  try { session = (await sb.auth.getSession()).data.session; } catch (e) {}
+  if (session) enterApp(session.user);
+  else document.getElementById('login-screen').classList.remove('hide');
 })();
 </script>
 </body>
