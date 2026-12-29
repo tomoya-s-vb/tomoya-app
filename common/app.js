@@ -8,7 +8,7 @@ const AUTH_TOKEN_KEY = 'sb-' + new URL(SUPABASE_URL).hostname.split('.')[0] + '-
 
 /* メモのこのフォルダに入れたメモを、掲示板（board/）に出す。メモと掲示板の両方で使う。
    最初の名前（📋掲示板）のままの行があっても、同じフォルダとして扱う */
-const BOARD_FOLDER_NAME = 'Board';
+const BOARD_FOLDER_NAME = '📋Board';
 function isBoardFolderName(name) { return [BOARD_FOLDER_NAME, '📋掲示板'].includes((name || '').trim()); }
 
 /* cache:'no-store'：データの読み込みに、ブラウザが覚えた古い内容を使わせない */
