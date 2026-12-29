@@ -8,17 +8,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tomoya App">
-<title>掲示板</title>
+<title>Board</title>
 <link rel="manifest" href="../app/manifest.json">
 <link rel="apple-touch-icon" href="../app/icon-180.png?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../app/favicon-32.png?v=1">
 <link rel="preconnect" href="https://itvumfppblhirvbuynwt.supabase.co">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="../common/theme.css?v=2">
-<link rel="stylesheet" href="../common/tabs.css?v=2">
-<link rel="stylesheet" href="board.css?v=1">
+<link rel="stylesheet" href="board.css?v=2">
+<link rel="stylesheet" href="../common/tabs.css?v=3">
 <script src="../common/app.js?v=3"></script>
-<script src="../common/cache.js?v=2"></script>
+<script src="../common/cache.js?v=3"></script>
 <script src="linkify.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js"></script>
 </head>
@@ -26,7 +26,7 @@
 
 <div id="login-screen" class="hide">
   <div id="login-box">
-    <h1>掲示板</h1>
+    <h1>Board</h1>
     <p>メモと同じアカウントでログイン</p>
     <input id="login-email" type="email" placeholder="メールアドレス" autocomplete="username">
     <input id="login-pass" type="password" placeholder="パスワード" autocomplete="current-password">
@@ -36,11 +36,11 @@
 </div>
 
 <div id="app">
-  <header><h1>掲示板</h1></header>
-  <main id="board"><div class="empty">読み込み中…</div></main>
+  <header><h1>Board</h1></header>
+  <main id="board"><div class="empty wait">読み込み中…</div></main>
 </div>
 
-<script src="../common/tabs.js?v=3"></script>
+<script src="../common/tabs.js?v=4"></script>
 <script src="board.js?v=2"></script>
 </body>
 </html>

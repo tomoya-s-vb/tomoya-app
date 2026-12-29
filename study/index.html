@@ -7,18 +7,18 @@
 <meta name="theme-color" content="#141412" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tomoya App">
-<title>Tomoya Study</title>
+<title>Study</title>
 <link rel="manifest" href="../app/manifest.json">
 <link rel="apple-touch-icon" href="../app/icon-180.png?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="preconnect" href="https://itvumfppblhirvbuynwt.supabase.co">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="../common/theme.css?v=2">
+<link rel="stylesheet" href="../common/tabs.css?v=3">
 <script src="../common/app.js?v=3"></script>
-<script src="../common/cache.js?v=2"></script>
+<script src="../common/cache.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js"></script>
 <script src="study-core.js?v=1"></script>
-<link rel="stylesheet" href="../common/theme.css?v=2">
-<link rel="stylesheet" href="../common/tabs.css?v=2">
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
@@ -37,15 +37,6 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* 全体 */
 #app { display: none; }
 #app.show { display: block; }
-header { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 18px; padding: 0 20px; height: 52px; padding-top: env(safe-area-inset-top); height: calc(52px + env(safe-area-inset-top)); }
-header h1 { font-size: 15px; font-weight: 500; white-space: nowrap; }
-nav { display: flex; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-nav::-webkit-scrollbar { display: none; }
-nav button { background: none; border: none; padding: 8px 12px; border-radius: 6px; color: var(--text2); white-space: nowrap; flex: none; }
-nav button:hover { background: var(--soft); }
-nav button.active { background: var(--text); color: var(--bg); }
-.hdr-right { display: flex; align-items: center; gap: 10px; color: var(--text3); font-size: 12px; }
-.hdr-right > span { font-family: var(--mono); font-size: 11px; }
 .ghost { background: none; border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
 .ghost:hover { background: var(--soft); }
 a.ghost { color: var(--text); text-decoration: none; font-size: 13px; white-space: nowrap; }
@@ -223,9 +214,6 @@ h3 { font-size: 13px; font-weight: 500; margin: 0 0 10px; color: var(--text2); }
 .swatches input:focus-visible + span { outline: 2px solid var(--s1); outline-offset: 3px; }
 
 @media (max-width: 640px) {
-  header { gap: 10px; padding: 0 12px; padding-top: env(safe-area-inset-top); }
-  header h1 { display: none; }
-  .hdr-right { display: none; }
   main { padding: 14px 12px 40px; }
   .items { grid-template-columns: 1fr; }
 }
@@ -246,21 +234,17 @@ h3 { font-size: 13px; font-weight: 500; margin: 0 0 10px; color: var(--text2); }
 
 <div id="app">
   <header>
-    <h1>Tomoya Study</h1>
+    <h1>Study</h1>
     <nav>
       <button data-view="today" onclick="showView('today')">今日</button>
       <button data-view="history" onclick="showView('history')">記録</button>
       <button data-view="notes" onclick="showView('notes')">成果ノート</button>
       <button data-view="settings" onclick="showView('settings')">項目・設定</button>
     </nav>
-    <div class="hdr-right">
-      <span id="user-email"></span>
-      <button class="ghost" onclick="doLogout()">ログアウト</button>
-    </div>
   </header>
 
   <main>
-    <div id="loading">読み込み中…</div>
+    <div id="loading" class="wait">読み込み中…</div>
 
     <section class="view" id="view-today">
       <div class="today-top">
@@ -353,7 +337,7 @@ h3 { font-size: 13px; font-weight: 500; margin: 0 0 10px; color: var(--text2); }
   </main>
 </div>
 
-<script src="../common/tabs.js?v=3"></script>
+<script src="../common/tabs.js?v=4"></script>
 
 <div id="sheet-back" onclick="closeSheet()"></div>
 <aside id="sheet" role="dialog" aria-modal="true"></aside>
@@ -399,7 +383,6 @@ async function doLogin() {
 async function doLogout() { await sb.auth.signOut(); uid = null; await AppCache.clear(); location.reload(); }
 async function enterApp(user) {
   uid = user.id;
-  document.getElementById('user-email').textContent = user.email || '';
   document.getElementById('acct-email').textContent = user.email || '';
   document.getElementById('login-screen').classList.add('hide');
   document.getElementById('app').classList.add('show');
@@ -410,9 +393,11 @@ async function enterApp(user) {
       if (error) throw error;
       await loadAll();
     }
+    const y = AppStale.shown ? scrollY : 0;   // 控えを読んでいる途中で最新に替わっても、位置を変えない
     AppStale.end();
     document.getElementById('loading').style.display = 'none';
     showView('today');
+    if (y) scrollTo(0, y);
   } catch (e) {
     if (AppStale.fail()) return;   // 前回の内容を出したまま、見るだけにする
     document.getElementById('loading').textContent = '読み込みに失敗しました: ' + (e.message || e);

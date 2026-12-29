@@ -1,5 +1,38 @@
-/* 本棚・家計簿・学習・掲示板で共通の、画面下のタブ（部品は tabs.js が作る）。直したら読み込む側の ?v= を上げる。
-   重なりの順：ページの中身・ヘッダー（〜10）＜ このタブ（20）＜ 編集画面など（30〜） */
+/* 本棚・家計簿・学習・掲示板で共通の枠：上のヘッダーと、画面下のタブ（部品は tabs.js が作る）。
+   どのアプリでも同じ位置・大きさになるよう、ヘッダーの見た目は各アプリの CSS に書かずここだけに書く。直したら読み込む側の ?v= を上げる。
+   重なりの順：ページの中身＜ヘッダー（10）＜ このタブ（20）＜ 編集画面など（30〜） */
+
+/* 上のヘッダー：左にアプリ名、右にボタン（追加はいちばん右）。アプリの中のタブ（nav）は2段目、幅が広ければ同じ段に並べる */
+#app > header { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: env(safe-area-inset-top) max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); }
+#app > header h1 { flex: 1; min-width: 3.6em; font-size: 18px; font-weight: 700; line-height: 50px; white-space: nowrap; }
+#app > header nav { order: 3; flex: 0 0 100%; min-width: 0; display: flex; align-items: center; gap: 2px; padding-bottom: 8px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+#app > header nav::-webkit-scrollbar { display: none; }
+#app > header nav button { flex: none; height: 32px; padding: 0 12px; border: none; border-radius: 6px; background: none; color: var(--text2); font-size: 13px; white-space: nowrap; }
+#app > header nav button:hover { background: var(--soft); }
+#app > header nav button.active { background: var(--text); color: var(--bg); }
+@media (min-width: 1100px) {
+  #app > header h1 { flex: none; }
+  #app > header nav { order: 0; flex: 1; padding-bottom: 0; }
+}
+.head-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.icon-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 32px; border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--text2); }
+.icon-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+.add-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 74px; height: 32px; padding: 0 12px; border: none; border-radius: 6px;
+  background: var(--text); color: var(--bg); font-family: var(--sans); font-size: 13px; line-height: 1; text-decoration: none; white-space: nowrap; }
+.add-btn:disabled { opacity: .4; }
+
+/* アプリを切り替えたとき、上下の枠は動かさず、中身だけを短く重ねて替える（対応していないブラウザでは、ふつうに切り替わる） */
+@view-transition { navigation: auto; }
+#app > header { view-transition-name: app-header; }
+.app-tabs { view-transition-name: app-tabs; }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .12s; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+/* 「読み込み中」は、少し待っても中身が出ないときだけ見せる（一瞬だけ出るとちらついて見えるため） */
+.wait { animation: wait-show 0s .5s both; }
+@keyframes wait-show { from { visibility: hidden; } to { visibility: visible; } }
+
+/* 画面下のタブ */
 :root { --tabs-h: calc(52px + env(safe-area-inset-bottom)); }
 .app-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; height: var(--tabs-h);
   padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);

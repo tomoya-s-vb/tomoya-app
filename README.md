@@ -1,14 +1,14 @@
 # Tomoya App
 
 智也が自分用に作っているウェブアプリです。GitHub Pages で公開しています。
-スマホのホーム画面に追加して使う前提です。本棚・家計簿・学習・掲示板の4つは「Tomoya App」という1つのアプリにまとめてあり、画面下のタブで行き来します。
+スマホのホーム画面に追加して使う前提です。本棚・家計簿・学習・掲示板の4つは「Tomoya App」という1つのアプリにまとめてあり、画面下のタブ（Board・Shelf・Budget・Study）で行き来します。
 入口は [app/](https://tomoya-s-vb.github.io/tomoya-app/app/) で、開くと掲示板が出ます。
-メモは別のアプリのままで、「本体」と「クイックメモ」を別々のアイコンにできます。家計簿のクイック入力は本体の1画面、本の追加は本体の「追加」タブです。
+メモは別のアプリのままで、「本体」と「クイックメモ」を別々のアイコンにできます。家計簿の「＋ 追加」は本体の1画面、本の追加は本体の「追加」タブです。
 
 | アプリ | 内容 | 本体 | クイック入力 |
 | --- | --- | --- | --- |
 | Tomoya Memo（memo/） | メモ。フォルダ・タグ・添付・ゴミ箱。日記の下書きもここに書く | [memo/](https://tomoya-s-vb.github.io/tomoya-app/memo/) | [memo/quick.html](https://tomoya-s-vb.github.io/tomoya-app/memo/quick.html) |
-| Tomoya Budget（budget/） | 家計簿。明細の取り込み・分類・集計・グラフ、給与明細とインフラ | [budget/](https://tomoya-s-vb.github.io/tomoya-app/budget/) | [budget/quick.html](https://tomoya-s-vb.github.io/tomoya-app/budget/quick.html)（本体の左上「＋ クイック入力」から開く） |
+| Tomoya Budget（budget/） | 家計簿。明細の取り込み・分類・集計・グラフ、給与明細とインフラ | [budget/](https://tomoya-s-vb.github.io/tomoya-app/budget/) | [budget/quick.html](https://tomoya-s-vb.github.io/tomoya-app/budget/quick.html)（本体の右上「＋ 追加」から開く） |
 | Tomoya Study（study/） | 毎日の学習の記録 | [study/](https://tomoya-s-vb.github.io/tomoya-app/study/) | なし（以前の「クイック報告」は廃止。あとで作り直す予定） |
 | Tomoya Shelf（shelf/） | 本棚。Notion のインプットリストを表紙で並べる。タブは本棚（本だけ）・メディア（本以外）・食事処・持ち物。追加・編集・読書メモ・集計（前の books/ を開いても shelf/ に移る） | [shelf/](https://tomoya-s-vb.github.io/tomoya-app/shelf/) | 本体の「追加」タブ（Amazon のリンクか ISBN を貼る）。食事の記録は「食事処」タブの「＋ 記録する」 |
 | 掲示板（board/） | メモの「📋Board」フォルダに入れたメモを並べて見るだけのページ。ルーティンなど、たまに見返す情報を置く。直すのはメモの側 | [board/](https://tomoya-s-vb.github.io/tomoya-app/board/) | なし |
@@ -23,7 +23,7 @@ common/
   theme.css              全ページ共通の色・文字・ログイン画面
   app.js                 全ページ共通の接続先・公開用の鍵・ログイン・小さな道具
   cache.js               家計簿・学習・掲示板・メモの前回の内容を端末に控えて、開いた瞬間に出す仕組み
-  tabs.js, tabs.css      本棚・家計簿・学習・掲示板を行き来する画面下のタブ（メモでは使わない）
+  tabs.js, tabs.css      本棚・家計簿・学習・掲示板で共通の、上のヘッダーと画面下のタブ。切り替えの動きもここ（メモでは使わない）
 app/
   index.html             「Tomoya App」の入口。掲示板を開くだけのページ
   manifest.json, icon-*  本棚・家計簿・学習・掲示板で共通の、ホーム画面用のアイコンと設定
@@ -54,7 +54,7 @@ budget/
   budget-core.js         読み込み・分類・集計の処理
   budget-records.js      給与明細とインフラ
   budget-charts.js       グラフ
-  quick.html             クイック入力（本体と同じアプリの1画面。左上の「← ホーム」と本体の「＋ クイック入力」で行き来する）
+  quick.html             明細を1件ずつ追加する画面（本体と同じアプリの1画面。本体の右上「＋ 追加」で開き、「← 戻る」で戻る）
   sql/                   データベースの設定（001〜010、記録用の写し）
   gas/aupay-mail.gs      au PAY の利用通知メールを家計簿に送る Google Apps Script
 study/
@@ -110,7 +110,7 @@ shelf/
 - どのテーブルも RLS（行ごとの権限）で「ログイン中の本人の行だけ」読み書きできるようにしています。
 - ページに書いてあるのは公開用の鍵（publishable key）だけです。管理用の鍵（service_role など）はリポジトリに入れないでください。
 - 端末の中には、次のものを置いています。
-  - localStorage：表示の設定、書きかけの下書き、本棚とクイック入力の控え
+  - localStorage：表示の設定、書きかけの下書き、本棚と家計簿の追加画面の控え
   - IndexedDB（`tomoya-cache`）：家計簿（直近13か月ほどの明細など）・学習・掲示板・メモの前回の内容の控え。開いた瞬間に出すためだけのもので、最新がそろうまで操作は止まります（見るだけの掲示板は止めません）。どのアプリでログアウトしても、全部消えます。
 
 ## データベースを作り直すとき

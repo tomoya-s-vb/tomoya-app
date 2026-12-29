@@ -40,7 +40,7 @@ const AppStale = {
       this.locked.forEach(el => { el.inert = true; });
       window.addEventListener('keydown', this.stopKey, true);
     }
-    this.timer = setTimeout(() => this.note('最新の内容を読み込んでいます…'), 400);   // すぐ終わるときは出さない
+    this.timer = setTimeout(() => this.note('最新の内容を読み込んでいます…'), 1500);   // すぐ終わるときは出さない
   },
   stopKey(e) { if (!(e.target.closest && e.target.closest('#stale-note'))) e.stopImmediatePropagation(); },   // キー操作（ショートカット）も止める
   unlock() {
