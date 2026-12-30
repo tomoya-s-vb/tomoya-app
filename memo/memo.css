@@ -191,13 +191,14 @@ html, body { height: 100%; font-family: var(--sans); background: var(--bg); colo
    padding / wrapping property must match #e-input exactly or the highlights
    drift off their text. */
 #e-wrap { position: relative; flex: 1; display: flex; min-width: 0; overflow: hidden; }
-#e-hl {
+#e-hl, .e-mirror {
   display: none; position: absolute; inset: 0; padding: 20px 24px; border: none;
   font-size: 14px; line-height: 1.85; font-family: var(--mono); font-weight: 300;
   white-space: pre-wrap; overflow-wrap: break-word; word-break: normal;
   overflow: hidden; color: transparent; pointer-events: none;
 }
 #e-hl.on { display: block; }
+.e-mirror { display: block; bottom: auto; visibility: hidden; }
 #e-hl mark { background: var(--diff); color: transparent; border-radius: 2px; }
 #e-hl mark.s { background: var(--search-hl); }
 #e-input {
@@ -207,6 +208,16 @@ html, body { height: 100%; font-family: var(--sans); background: var(--bg); colo
   color: var(--text); outline: none; overflow-y: auto;
 }
 #e-input::placeholder { color: var(--text3); }
+/* リンクをたたんだ表示（memo-view.js）。編集欄に重ねて出し、その間は編集欄を隠す */
+#e-view {
+  display: none; position: absolute; inset: 0; z-index: 2; padding: 20px 24px; overflow-y: auto; outline: none; cursor: text;
+  font-size: 14px; line-height: 1.85; font-family: var(--mono); font-weight: 300; color: var(--text);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+#e-view a { color: var(--green); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+#e-view mark { background: var(--search-hl); color: inherit; border-radius: 2px; }
+#e-wrap.reading #e-view { display: block; }
+#e-wrap.reading #e-input, #e-wrap.reading #e-hl { visibility: hidden; }
 
 /* Dialog */
 #dialog-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 99; align-items: center; justify-content: center; }
@@ -369,7 +380,9 @@ html, body { height: 100%; font-family: var(--sans); background: var(--bg); colo
      sits away from the back button so it's harder to mis-tap. */
   #e-bar { position: relative; }
   #e-back { display: flex; order: 1; }
+  #btn-read { order: 2; margin-left: auto; }
   #btn-focus { order: 2; margin-left: auto; }
+  #btn-read:not([style*="none"]) + #btn-focus { margin-left: 0; }
   #btn-links { order: 3; }
   #btn-duplicate { order: 4; }
   #btn-organize { order: 5; }
@@ -383,5 +396,5 @@ html, body { height: 100%; font-family: var(--sans); background: var(--bg); colo
   #e-count-wrap { position: absolute; top: 38px; right: 18px; background: var(--surface); padding: 2px 7px; border-radius: 5px; z-index: 5; }
 
   /* Prevent iOS Safari auto-zoom on focus (needs >=16px font-size on inputs) */
-  #search-input, #mob-search-input, #e-title, #e-tag-input, #e-input, #e-hl { font-size: 16px; }
+  #search-input, #mob-search-input, #e-title, #e-tag-input, #e-input, #e-hl, .e-mirror, #e-view { font-size: 16px; }
 }

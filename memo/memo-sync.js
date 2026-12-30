@@ -372,6 +372,7 @@ function refreshOpenEditorIfIdle() {
   updateCharCount();
   editBaseUpdatedAt = note.updated_at; // we're now showing the latest — no conflict against this version
   updateConflictView();
+  refreshReadView();
 }
 
 /* ── Settings (sort preferences), stored per-account in Supabase so every
