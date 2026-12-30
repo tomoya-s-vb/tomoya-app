@@ -76,7 +76,7 @@ async function swInsertLine(line) {
     ta.value = ins + ta.value;
     if (focused) ta.setSelectionRange(s0 + ins.length, e0 + ins.length);
     ta.scrollTop = top;
-    onEdit(); updateCharCount();
+    onEdit(); updateCharCount(); refreshReadView();
     return true;
   }
   // Not open: write through the same draft → sync path used for offline edits.
@@ -168,6 +168,7 @@ document.getElementById('e-title').addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
   e.preventDefault();
   const body = document.getElementById('e-input');
+  if (reading) setReading(false); // 隠れている編集欄にはカーソルを置けない
   body.focus();
   body.setSelectionRange(0, 0); // top of the body, not wherever the caret was last left
 });

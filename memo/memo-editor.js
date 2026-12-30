@@ -38,6 +38,7 @@ function openNote(id) {
   setStatus(pending ? '未送信の変更があります' : '');
   updateCurrentEditingHighlight();
   updateConflictView();
+  openReadView();
   restoreScrollFor(id);
 }
 
@@ -63,18 +64,19 @@ function persistScroll() {
 function rememberScroll() {
   if (restoringScroll || !currentId || inTrash) return;
   const m = loadScrollMap();
-  const top = Math.round(document.getElementById('e-input').scrollTop);
-  delete m[currentId]; // re-insert below so key order = recency
-  if (top > 0) m[currentId] = top;
+  const top = Math.round(document.getElementById(reading ? 'e-view' : 'e-input').scrollTop);
+  const key = (reading ? READ_KEY : '') + currentId;
+  delete m[key]; // re-insert below so key order = recency
+  if (top > 0) m[key] = top;
   clearTimeout(scrollPersistTimer);
   scrollPersistTimer = setTimeout(persistScroll, 500);
 }
 function restoreScrollFor(id) {
-  const ta = document.getElementById('e-input');
-  let top = loadScrollMap()[id] || 0;
+  const ta = document.getElementById(reading ? 'e-view' : 'e-input');
+  let top = loadScrollMap()[(reading ? READ_KEY : '') + id] || 0;
   restoringScroll = true;
   // With a search active, open at the first match instead of the remembered spot.
-  const first = (query || '').trim() ? document.querySelector('#e-hl mark.s') : null;
+  const first = (query || '').trim() ? document.querySelector(reading ? '#e-view mark' : '#e-hl mark.s') : null;
   if (first && first.offsetParent) top = Math.max(0, first.offsetTop - 60);
   const apply = () => { ta.scrollTop = top; document.getElementById('e-hl').scrollTop = ta.scrollTop; };
   apply();
@@ -269,6 +271,7 @@ function updateConflictView() {
     return;
   }
   conflictCtx = found;
+  if (reading) setReading(false); // 違う箇所の色付けは編集欄にだけ出る
   const mine = document.getElementById('e-input').value;
   const { ranges, hunks } = diffRanges(mine, found.other.content || '');
   const isCopy = found.role === 'copy';

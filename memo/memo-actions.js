@@ -319,7 +319,7 @@ function onSearch(v) {
   document.getElementById('s-search-wrap').classList.toggle('has-text', !!v);
   document.getElementById('mob-search-wrap').classList.toggle('has-text', !!v);
   renderGrid();
-  if (currentId && !inTrash) { applyHighlights(); }
+  if (currentId && !inTrash) { applyHighlights(); refreshReadView(); }
 }
 
 function clearSearch() {
