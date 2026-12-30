@@ -3,23 +3,19 @@ let lastGridKey = null; // renderGrid が最後に描いた一覧の並び（ren
 /* ── Script map ──（このページの処理は memo-*.js に分かれている。一覧は README.md）
    Auth & boot ............. login, session, initial data load, realtime wiring
    Offline drafts ........... localStorage-backed draft queue + sync/conflict logic
-   Settings ................. per-account sort preferences (synced via Supabase)
-   Tag filter ................ sidebar/mobile tag chips, filtering, manual order
    Grid rendering ............ pinned/unpinned groups, card vs list layout
    Drag to folder ............ pointer-based drag (mouse + long-press touch)
-   Editor ..................... open/close, tag chips, save, offline-aware create
+   Editor ..................... open/close, save, offline-aware create
    Trash ...................... delete/restore
    Small helpers ............. esc/rel/setStatus etc
 
-   Note: the database column is called "theme" (kept from an earlier design),
-   but the UI presents it to the user as "tag" (タグ). Variable/function names
-   below mostly follow the DB column name — this comment is the only place
-   that mapping is spelled out. */
+   タグの機能は 2026-12 に外した。DB の notes.theme と user_settings には前のタグが残っているが、
+   このアプリは読み書きしない。 */
 
 const sb = createSb();
 
 let notes = [], trashList = [], currentId = null, inTrash = false, saveTimer = null;
-let query = '', activeTheme = null, dragMoved = false;
+let query = '', dragMoved = false;
 let uid = null;
 /* Identifies this one continuous page load — not persisted, so a reload gets
    a fresh id. Written alongside every save so a later conflict can tell
@@ -118,7 +114,6 @@ function exportNotes(format) {
     text = JSON.stringify(sorted.map(n => ({
       title: n.title || '',
       content: n.content || '',
-      tags: n.theme || [],
       folder: folderNameFor(n.folder_id) || null,
       pinned: !!n.pinned,
       updated_at: n.updated_at
@@ -128,7 +123,6 @@ function exportNotes(format) {
   } else if (format === 'md') {
     text = sorted.map(n => {
       const meta = [];
-      if (n.theme && n.theme.length) meta.push('タグ: ' + n.theme.join(', '));
       const fn = folderNameFor(n.folder_id);
       if (fn) meta.push('フォルダ: ' + fn);
       return '# ' + (n.title || '無題のメモ') + '\n\n' + (meta.length ? '_' + meta.join(' / ') + '_\n\n' : '') + (n.content || '');
@@ -138,7 +132,6 @@ function exportNotes(format) {
   } else {
     text = sorted.map(n => {
       const meta = [];
-      if (n.theme && n.theme.length) meta.push('タグ: ' + n.theme.join(', '));
       const fn = folderNameFor(n.folder_id);
       if (fn) meta.push('フォルダ: ' + fn);
       return (n.title || '無題のメモ') + '\n' + '-'.repeat(30) + (meta.length ? '\n' + meta.join(' / ') : '') + '\n\n' + (n.content || '');

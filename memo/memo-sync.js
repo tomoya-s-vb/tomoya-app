@@ -37,18 +37,17 @@ async function doSetNewPassword() {
 document.getElementById('recovery-new-pass2').addEventListener('keydown', e => { if (e.key === 'Enter') doSetNewPassword(); });
 
 /* ── 前回の内容の控え（common/cache.js）──
-   メモ・フォルダ・タグの並べ方を端末に控え、次に開いたときに一覧をすぐ出す。
+   メモとフォルダを端末に控え、次に開いたときに一覧をすぐ出す。
    まだサーバーに届いていない書きかけは、これとは別に下の Offline drafts が守る。 */
-const CACHE_NAME = 'memo1'; // 控えの形を変えたら番号を上げる
+const CACHE_NAME = 'memo2'; // 控えの形を変えたら番号を上げる
 let booted = false;
 function saveCache() {
   if (!uid || !booted) return;
-  AppCache.put(uid, CACHE_NAME, { notes: notes.filter(n => !n.__pendingCreate), folders, tagOrder, tagSortMode });
+  AppCache.put(uid, CACHE_NAME, { notes: notes.filter(n => !n.__pendingCreate), folders });
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveCache(); });
 function paintCache(c) {
-  ({ notes, folders, tagOrder } = c);
-  setTagSortMode(c.tagSortMode, false); // renderThemes もここで行われる
+  ({ notes, folders } = c);
   renderFolders();
   renderGrid();
   if (new URLSearchParams(location.search).get('new') !== '1') autoOpenFirstForFilter();
@@ -57,13 +56,12 @@ function paintCache(c) {
 /* ── Boot ── */
 async function boot() {
   try {
-    // These three reads are independent of each other, so fetching them
+    // These two reads are independent of each other, so fetching them
     // concurrently cuts the wait to roughly the slowest single request
-    // instead of the sum of all three. Purely a timing change — none of
+    // instead of the sum of both. Purely a timing change — none of
     // this touches how data is written or reconciled.
     const [notesResult] = await Promise.all([
-      sb.from('notes').select('id,title,content,theme,sort_order,updated_at,pinned,folder_id').order('updated_at', { ascending: false }),
-      loadSettings(),
+      sb.from('notes').select('id,title,content,sort_order,updated_at,pinned,folder_id').order('updated_at', { ascending: false }),
       refreshFolders()
     ]);
     const { data, error } = notesResult;
@@ -72,10 +70,8 @@ async function boot() {
     booted = true;
     AppStale.end();
     setConn(true);
-    renderThemes();
     renderGrid();
     wireRealtime();
-    wireSettingsRealtime();
     wireFoldersRealtime();
     flushPendingEdits();
     if (new URLSearchParams(location.search).get('new') === '1' && !window.__autoNewDone) {
@@ -162,7 +158,6 @@ function applyRealtimeNoteChange(payload) {
     return;
   }
   setConn(true);
-  renderThemes();
   if (!inTrash) { if (changedId) renderGridRow(changedId); else renderGrid(); }
   refreshOpenEditorIfIdle();
   scheduleConflictUpdate(); // the counterpart note may be what just changed
@@ -174,7 +169,7 @@ function applyRealtimeNoteChange(payload) {
    day-to-day sync goes through applyRealtimeNoteChange above instead. */
 async function refreshQuietly() {
   try {
-    const { data, error } = await sb.from('notes').select('id,title,content,theme,sort_order,updated_at,pinned,folder_id').order('updated_at', { ascending: false });
+    const { data, error } = await sb.from('notes').select('id,title,content,sort_order,updated_at,pinned,folder_id').order('updated_at', { ascending: false });
     if (error) throw error;
     // Same reasoning as the DELETE case above: don't let a note mid-flight in
     // a swipe-delete's undo window get pulled back in by this refresh.
@@ -183,9 +178,8 @@ async function refreshQuietly() {
     // keep it in the list instead of letting the refresh silently drop it.
     const localOnly = notes.filter(n => n.__pendingCreate && !fresh.some(f => f.id === n.id));
     notes = localOnly.concat(fresh);
-    if (AppStale.failed) { await loadSettings(); refreshFolders(); booted = true; AppStale.end(); } // 前回の内容で始めたあと、つながって最新になった
+    if (AppStale.failed) { refreshFolders(); booted = true; AppStale.end(); } // 前回の内容で始めたあと、つながって最新になった
     setConn(true);
-    renderThemes();
     if (!inTrash) renderGrid();
     refreshOpenEditorIfIdle();
     scheduleConflictUpdate();
@@ -219,7 +213,7 @@ function draftFor(id, type, fields) {
   const localNote = notes.find(n => n.id === id);
   return {
     type,
-    title: fields.title, content: fields.content, theme: fields.theme,
+    title: fields.title, content: fields.content,
     baseUpdatedAt: editBaseUpdatedAt,
     sort_order: localNote ? localNote.sort_order : 0,
     pinned: localNote ? !!localNote.pinned : false,
@@ -235,7 +229,7 @@ function draftFor(id, type, fields) {
 async function attemptSyncNote(id, fields, opts) {
   if (opts.isNew) {
     const { data, error } = await sb.from('notes').insert({
-      id, user_id: uid, title: fields.title, content: fields.content, theme: fields.theme,
+      id, user_id: uid, title: fields.title, content: fields.content,
       last_writer_session: sessionId,
       pinned: !!opts.pinned, folder_id: opts.folderId || null, sort_order: opts.sort_order, updated_at: new Date().toISOString()
     }).select().single();
@@ -257,7 +251,7 @@ async function attemptSyncNote(id, fields, opts) {
     return { mode: 'created', updatedAt: data.updated_at };
   }
 
-  const { data: current, error: checkErr } = await sb.from('notes').select('updated_at,title,content,theme,last_writer_session').eq('id', id).maybeSingle();
+  const { data: current, error: checkErr } = await sb.from('notes').select('updated_at,title,content,last_writer_session').eq('id', id).maybeSingle();
   if (checkErr) throw checkErr;
   if (!current) return { mode: 'deleted' }; // note no longer exists server-side — nothing to sync into
 
@@ -266,8 +260,7 @@ async function attemptSyncNote(id, fields, opts) {
     // finished) can look like a conflict even though its content already
     // matches what's on the server — nothing was actually lost, so just drop
     // it instead of forking a needless copy.
-    const sameContent = current.title === fields.title && current.content === fields.content &&
-      JSON.stringify(current.theme || []) === JSON.stringify(fields.theme || []);
+    const sameContent = current.title === fields.title && current.content === fields.content;
     if (sameContent) {
       const i = notes.findIndex(n => n.id === id);
       if (i >= 0) Object.assign(notes[i], current);
@@ -295,7 +288,7 @@ async function attemptSyncNote(id, fields, opts) {
     const { data: copy, error: copyErr } = await sb.from('notes').insert({
       user_id: uid,
       title: (fields.title || '無題のメモ') + '(競合コピー)',
-      content: fields.content, theme: fields.theme, last_writer_session: sessionId,
+      content: fields.content, last_writer_session: sessionId,
       sort_order: minOrder - 1, updated_at: new Date().toISOString()
     }).select().single();
     if (copyErr) throw copyErr;
@@ -333,7 +326,7 @@ async function flushPendingEdits() {
 async function flushOneDraft(id, draft) {
   return enqueueSave(async () => {
     try {
-      const result = await attemptSyncNote(id, { title: draft.title, content: draft.content, theme: draft.theme }, {
+      const result = await attemptSyncNote(id, { title: draft.title, content: draft.content }, {
         isNew: draft.type === 'create',
         baseUpdatedAt: draft.baseUpdatedAt,
         sort_order: draft.sort_order,
@@ -350,7 +343,6 @@ async function flushOneDraft(id, draft) {
       } else if ((result.mode === 'update' || result.mode === 'created' || result.mode === 'noop') && currentId === id) {
         editBaseUpdatedAt = result.updatedAt;
       }
-      renderThemes();
       renderGrid();
     } catch(e) { console.error('flush pending draft failed', e); } // still offline/unreachable — leave it queued
   });
@@ -362,55 +354,13 @@ async function flushOneDraft(id, draft) {
 function refreshOpenEditorIfIdle() {
   if (!currentId || inTrash || saveTimer || hasPendingDraft(currentId)) return;
   const active = document.activeElement;
-  if (['e-title', 'e-input', 'e-tag-input'].includes(active && active.id)) return;
+  if (['e-title', 'e-input'].includes(active && active.id)) return;
   const note = notes.find(n => n.id === currentId);
   if (!note) return;
   document.getElementById('e-title').value = note.title || '';
   document.getElementById('e-input').value = note.content || '';
-  currentTags = [...(note.theme || [])];
-  renderTagChips();
   updateCharCount();
   editBaseUpdatedAt = note.updated_at; // we're now showing the latest — no conflict against this version
   updateConflictView();
   refreshReadView();
-}
-
-/* ── Settings (sort preferences), stored per-account in Supabase so every
-   device shows the same state instead of a browser-local preference. ── */
-async function loadSettings() {
-  let { data, error } = await sb.from('user_settings').select('*').eq('user_id', uid).maybeSingle();
-  if (error) return; // 読めなかっただけ。前回の並べ方のままにする（初期値で上書きしない）
-  if (!data) {
-    const { data: created } = await sb.from('user_settings').insert({ user_id: uid }).select().single();
-    data = created;
-  }
-  // Note sort mode always starts at "updated order" on a fresh app open — it's
-  // the more predictable default. It's still synced live across devices
-  // during an active session (see wireSettingsRealtime/applySettings below).
-  tagOrder = data ? (data.tag_order || []) : [];
-  setTagSortMode(data ? (data.tag_sort_mode || 'alpha') : 'alpha', false);
-}
-
-function applySettings(row) {
-  if (!row) return;
-  tagOrder = row.tag_order || [];
-  setTagSortMode(row.tag_sort_mode || 'alpha', false);
-}
-
-async function saveSettings(partial) {
-  if (!uid) return;
-  try { await sb.from('user_settings').update(partial).eq('user_id', uid); } catch(e) { console.error('settings save error', e); }
-}
-
-let settingsRealtimeWired = false;
-function wireSettingsRealtime() {
-  if (settingsRealtimeWired) return;
-  settingsRealtimeWired = true;
-  sb.channel('settings-changes')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'user_settings' }, payload => {
-      applySettings(payload.new);
-      renderThemes();
-      renderGrid();
-    })
-    .subscribe();
 }

@@ -16,7 +16,7 @@
 <script src="../common/cache.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="../common/theme.css?v=2">
-<link rel="stylesheet" href="memo.css?v=3">
+<link rel="stylesheet" href="memo.css?v=4">
 </head>
 <body>
 
@@ -94,15 +94,7 @@
     <div id="folder-label-row"><span>フォルダ</span></div>
     <div id="folder-list"></div>
     <div id="folder-add-row"><input id="folder-add-input" placeholder="＋ 新しいフォルダ" onkeydown="onFolderAddKeydown(event)"></div>
-    <div id="theme-label-row">
-      <span id="theme-label">タグで絞り込み</span>
-      <div id="tag-sort-btns">
-        <button class="tinybtn" id="tag-sort-alpha" onclick="setTagSortMode('alpha')" title="abc順">abc</button>
-        <button class="tinybtn" id="tag-sort-manual" onclick="setTagSortMode('manual')" title="手動並び替え">↕</button>
-      </div>
-    </div>
-    <div id="theme-list"></div>
-    <div id="synth-row"><button class="hbtn-wide" id="synth-btn" onclick="synthesizeArticle()">✨ この絞り込みで記事化</button></div>
+    <div id="synth-row"><button class="hbtn-wide" id="synth-btn" onclick="synthesizeArticle()">✨ このフォルダで記事化</button></div>
     <div id="s-foot"><span>ホーム画面に追加で一発起動</span><button id="logout-btn" onclick="doLogout()">ログアウト</button></div>
   </div>
 
@@ -129,17 +121,13 @@
       <button class="hbtn" id="mob-ask-btn" title="AIに質問する" onclick="askAI()">✨</button>
     </div>
     <div id="mob-folder-row"><div id="mob-folder-list"></div></div>
-    <div id="mob-tags-row">
-      <button class="tinybtn" id="mob-tag-sort-btn" title="タグの並び替えモード切替" onclick="cycleTagSortMode()">abc</button>
-      <div id="mob-theme-list"></div>
-    </div>
-    <div id="mob-synth-row"><button class="hbtn-wide" id="mob-synth-btn" onclick="synthesizeArticle()">✨ この絞り込みで記事化</button></div>
+    <div id="mob-synth-row"><button class="hbtn-wide" id="mob-synth-btn" onclick="synthesizeArticle()">✨ このフォルダで記事化</button></div>
     <div id="grid-wrap"><div id="grid"></div></div>
   </div>
 
   <div id="editor">
     <div id="editor-card" class="empty">
-      <div id="editor-empty">画面左側のフォルダ・タグで絞り込むか、隣の一覧からメモを選んでください</div>
+      <div id="editor-empty">画面左側のフォルダを選ぶか、隣の一覧からメモを選んでください</div>
       <div id="e-bar">
         <button id="e-back" onclick="closeEditor()">← 一覧</button>
         <input id="e-title" placeholder="タイトル…" oninput="onEdit()">
@@ -160,13 +148,6 @@
       <div id="e-folder-row">
         <span id="e-folder-icon">📁</span>
         <select id="e-folder-select" onchange="onFolderSelectChange()"></select>
-      </div>
-      <div id="e-tags-row">
-        <div id="e-tags-chips"></div>
-        <div id="e-tag-input-wrap">
-          <input id="e-tag-input" placeholder="タグを入力してEnter…" oninput="onTagInput()" onkeydown="onTagKeydown(event)">
-        </div>
-        <div id="e-tag-suggest"></div>
       </div>
       <div id="e-body">
         <div id="e-wrap">
@@ -245,14 +226,14 @@
   </div>
 </div>
 
-<script src="memo-app.js?v=4"></script>
-<script src="memo-ai.js?v=1"></script>
-<script src="memo-sync.js?v=4"></script>
-<script src="memo-list.js?v=4"></script>
-<script src="memo-editor.js?v=4"></script>
+<script src="memo-app.js?v=5"></script>
+<script src="memo-ai.js?v=2"></script>
+<script src="memo-sync.js?v=5"></script>
+<script src="memo-list.js?v=5"></script>
+<script src="memo-editor.js?v=5"></script>
 <script src="memo-view.js?v=1"></script>
-<script src="memo-tools.js?v=3"></script>
-<script src="memo-actions.js?v=4"></script>
+<script src="memo-tools.js?v=4"></script>
+<script src="memo-actions.js?v=5"></script>
 <script src="memo-start.js?v=2"></script>
 </body>
 </html>

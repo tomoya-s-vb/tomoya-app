@@ -10,12 +10,11 @@ async function callClaude(task, payload) {
   return data;
 }
 
-/* Notes visible under the current tag/folder filter, ignoring the search box
+/* Notes visible under the current folder filter, ignoring the search box
    text — used as the corpus for synthesize/ask, where that text is the
    article topic or the question itself, not a keyword filter. */
 function getFilteredForAI() {
   return notes.filter(n =>
-    (!activeTheme || (n.theme || []).includes(activeTheme)) &&
     noteMatchesFolderFilter(n)
   );
 }
@@ -77,7 +76,7 @@ function applyAIDialog() {
 
 /* ── ③ Synthesize whatever's currently filtered into one note.com-style draft ── */
 function updateSynthButtonState() {
-  const active = !inTrash && !(activeFolder === FOLDER_ALL && !activeTheme);
+  const active = !inTrash && activeFolder !== FOLDER_ALL;
   ['synth-btn', 'mob-synth-btn'].forEach(id => {
     const b = document.getElementById(id);
     if (b) b.disabled = !active;
@@ -85,14 +84,14 @@ function updateSynthButtonState() {
 }
 
 async function synthesizeArticle() {
-  if (activeFolder === FOLDER_ALL && !activeTheme) {
-    alert('先にタグかフォルダで絞り込んでください。');
+  if (activeFolder === FOLDER_ALL) {
+    alert('先にフォルダを選んでください。');
     return;
   }
   const corpus = getFilteredForAI();
   if (!corpus.length) { alert('絞り込み範囲に対象のメモがありません。'); return; }
 
-  const guideNote = notes.find(n => (n.theme || []).includes('スタイルガイド'));
+  const guideNote = notes.find(n => (n.title || '').trim() === 'スタイルガイド');
   const styleGuide = guideNote ? guideNote.content : '';
 
   const btns = ['synth-btn', 'mob-synth-btn'].map(id => document.getElementById(id)).filter(Boolean);
@@ -104,7 +103,7 @@ async function synthesizeArticle() {
   } catch(e) {
     alert('記事化に失敗しました: ' + e.message);
   } finally {
-    btns.forEach(b => { b.disabled = false; b.textContent = '✨ この絞り込みで記事化'; });
+    btns.forEach(b => { b.disabled = false; b.textContent = '✨ このフォルダで記事化'; });
     updateSynthButtonState();
   }
 }
@@ -115,12 +114,11 @@ async function createDraftNote(title, content) {
   const updatedAt = new Date().toISOString();
   try {
     const { data, error } = await sb.from('notes').insert({
-      id, user_id: uid, title, content, theme: ['AI下書き'], pinned: false, folder_id: null,
+      id, user_id: uid, title, content, pinned: false, folder_id: null,
       sort_order: minOrder - 1, updated_at: updatedAt
     }).select().single();
     if (error) throw error;
     notes.unshift(data);
-    renderThemes();
     renderGrid();
     openNote(data.id);
   } catch(e) {
@@ -128,7 +126,7 @@ async function createDraftNote(title, content) {
   }
 }
 
-/* ── Duplicate a note as-is (title/content/tags), unpinned ──
+/* ── Duplicate a note as-is (title/content), unpinned ──
    Used from both the mobile swipe panel and the desktop editor toolbar. */
 async function duplicateNote(id) {
   const note = notes.find(n => n.id === id);
@@ -140,13 +138,11 @@ async function duplicateNote(id) {
     const { data, error } = await sb.from('notes').insert({
       id: newId, user_id: uid,
       title: note.title || '', content: note.content || '',
-      theme: [...(note.theme || [])],
       pinned: false, folder_id: note.folder_id || null,
       sort_order: minOrder - 1, updated_at: updatedAt, last_writer_session: sessionId
     }).select().single();
     if (error) throw error;
     notes.unshift(data);
-    renderThemes();
     renderGrid();
     return data;
   } catch(e) {

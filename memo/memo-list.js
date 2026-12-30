@@ -1,89 +1,8 @@
-/* タグ・フォルダ・一覧・スワイプとドラッグの操作 */
-/* ── Tag filter (uses the "theme" data field) ── */
-let tagSortMode = 'alpha';
-let tagOrder = [];
-let tagDragId = null;
-
-function setTagSortMode(mode, persist = true) {
-  tagSortMode = mode;
-  document.getElementById('tag-sort-alpha').className  = mode === 'alpha'  ? 'tinybtn active' : 'tinybtn';
-  document.getElementById('tag-sort-manual').className = mode === 'manual' ? 'tinybtn active' : 'tinybtn';
-  const mb = document.getElementById('mob-tag-sort-btn');
-  if (mb) { mb.textContent = mode === 'alpha' ? 'abc' : '↕'; mb.className = 'tinybtn' + (mode === 'manual' ? ' active' : ''); }
-  renderThemes();
-  if (persist) saveSettings({ tag_sort_mode: mode });
-}
-function cycleTagSortMode() { setTagSortMode(tagSortMode === 'alpha' ? 'manual' : 'alpha'); }
-
-function renderThemes() {
-  const all = new Set();
-  notes.forEach(n => (n.theme || []).forEach(t => all.add(t)));
-  const containers = [document.getElementById('theme-list'), document.getElementById('mob-theme-list')];
-
-  let ordered;
-  if (tagSortMode === 'alpha') {
-    ordered = [...all].sort();
-  } else {
-    // manual: stored order first, then any new tags not yet placed
-    ordered = tagOrder.filter(t => all.has(t)).concat([...all].filter(t => !tagOrder.includes(t)));
-    // メモがそろう前（空・前回の控え）に保存すると、サーバーの並び順を壊すので、読み終わってから
-    if (booted && JSON.stringify(ordered) !== JSON.stringify(tagOrder)) {
-      tagOrder = ordered;
-      saveSettings({ tag_order: tagOrder });
-    }
-  }
-
-  containers.forEach(el => {
-    if (!el) return;
-    el.innerHTML = '';
-    if (!all.size) { el.innerHTML = '<span style="font-size:11px;color:var(--text3);padding:2px 4px;">まだタグがありません</span>'; return; }
-    ordered.forEach(t => el.appendChild(buildTagChip(t)));
-  });
-}
-
-/* Tag chips still use the browser's native HTML5 drag-and-drop (desktop only)
-   for manual reordering — unlike note cards, which needed the custom pointer
-   system in "Drag to reorder" below to support touch. This is a simpler,
-   lower-stakes reorder (no server round trip, just a locally-stored order),
-   so it hasn't been worth rebuilding on the same touch-friendly system. */
-function buildTagChip(t) {
-  const chip = document.createElement('div');
-  chip.className = 'theme-chip' + (activeTheme === t ? ' active' : '');
-  chip.textContent = t;
-  chip.onclick = () => {
-    activeTheme = activeTheme === t ? null : t;
-    renderThemes();
-    renderGrid();
-    autoOpenFirstForFilter();
-  };
-  if (tagSortMode === 'manual') {
-    chip.draggable = true;
-    chip.addEventListener('dragstart', () => { tagDragId = t; chip.classList.add('dragging'); });
-    chip.addEventListener('dragend',   () => { chip.classList.remove('dragging'); document.querySelectorAll('.theme-chip.drop-target').forEach(c=>c.classList.remove('drop-target')); });
-    chip.addEventListener('dragover',  e => { e.preventDefault(); chip.classList.add('drop-target'); });
-    chip.addEventListener('dragleave', () => { chip.classList.remove('drop-target'); });
-    chip.addEventListener('drop', e => {
-      e.preventDefault(); chip.classList.remove('drop-target');
-      if (tagDragId && tagDragId !== t) {
-        const from = tagOrder.indexOf(tagDragId), to = tagOrder.indexOf(t);
-        if (from >= 0 && to >= 0) {
-          tagOrder.splice(to, 0, tagOrder.splice(from, 1)[0]);
-          saveSettings({ tag_order: tagOrder });
-          renderThemes();
-        }
-      }
-      tagDragId = null;
-    });
-  }
-  return chip;
-}
-
+/* フォルダ・一覧・スワイプとドラッグの操作 */
 /* ── Folders ──
-   Unlike tags (many-per-note, stored on the note itself), a folder is one-per-note
-   and lives in its own table so it can have its own name/order/identity. Desktop
+   A folder is one-per-note and lives in its own table so it can have its own name/order/identity. Desktop
    gets full management (rename/reorder/delete) in the sidebar; mobile gets
-   select-to-filter and drag-to-assign only, via simpler chips — the same scope
-   split already used for tag manual-reordering (PC-only), for the same reason:
+   select-to-filter and drag-to-assign only, via simpler chips — because
    these are fiddlier interactions that don't translate well to a small touch screen. */
 async function refreshFolders() {
   try {
@@ -347,7 +266,6 @@ function getFiltered() {
   const q = query.toLowerCase();
   list = list.filter(n =>
     (!q || (n.title||'').toLowerCase().includes(q) || (n.content||'').toLowerCase().includes(q)) &&
-    (!activeTheme || inTrash || (n.theme||[]).includes(activeTheme)) &&
     (inTrash || noteMatchesFolderFilter(n))
   );
   return list;
@@ -402,7 +320,7 @@ function renderGrid() {
    一覧の並びと中身（どのメモが出ているか）が前回と同じなら、変わったメモの行だけを差し替える。
    並びが変わるとき（保存で更新日時が新しくなり上に移るときなど）や、ゴミ箱の表示中は今までどおり全部描き直す。 */
 function gridKeyFor(pinned, unpinned) {
-  return [isMobileLayout() ? 'm' : 'd', activeFolder, activeTheme || '', query,
+  return [isMobileLayout() ? 'm' : 'd', activeFolder, query,
           pinned.map(n => n.id).join(','), unpinned.map(n => n.id).join(',')].join('|');
 }
 function renderGridRow(id) {
@@ -428,7 +346,7 @@ function renderGridRow(id) {
    Notion に移し終えたメモをまとめて片付けるため、名前に「To Notion」を含むフォルダを開いているときだけ、
    一覧の上に「すべて削除」を出す。押すと「本当に削除（N件）」に変わり、3秒以内にもう一度押すと実行
    （フォルダの削除と同じ2回押し）。消したメモは通常の削除と同じくゴミ箱に入るので、ゴミ箱から戻せる。
-   検索やタグの絞り込みに関係なく、そのフォルダのメモ全部（ピン留めも含む）が対象。 */
+   検索の絞り込みに関係なく、そのフォルダのメモ全部（ピン留めも含む）が対象。 */
 function isBulkDeleteFolder(folderId) {
   const f = folders.find(x => x.id === folderId);
   return !!f && /to\s*notion/i.test(f.name || '');
@@ -490,7 +408,6 @@ async function bulkDeleteFolderNotes(folderId) {
   } finally {
     bulkDeleting = false;
     setTimeout(() => { bulkDeleteMsg = null; renderGrid(); }, 5000);
-    renderThemes();
     renderGrid();
   }
 }
@@ -552,8 +469,7 @@ function displayFieldsFor(n) {
   return {
     pending,
     title: pending ? pending.title : n.title,
-    content: pending ? pending.content : n.content,
-    theme: pending ? (pending.theme || []) : (n.theme || [])
+    content: pending ? pending.content : n.content
   };
 }
 function pinButtonHtml(n) {

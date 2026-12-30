@@ -7,7 +7,7 @@
 
 | アプリ | 内容 | 本体 | クイック入力 |
 | --- | --- | --- | --- |
-| Tomoya Memo（memo/） | メモ。フォルダ・タグ・添付・ゴミ箱。日記の下書きもここに書く | [memo/](https://tomoya-s-vb.github.io/tomoya-app/memo/) | [memo/quick.html](https://tomoya-s-vb.github.io/tomoya-app/memo/quick.html) |
+| Tomoya Memo（memo/） | メモ。フォルダ・添付・ゴミ箱。日記の下書きもここに書く | [memo/](https://tomoya-s-vb.github.io/tomoya-app/memo/) | [memo/quick.html](https://tomoya-s-vb.github.io/tomoya-app/memo/quick.html) |
 | Tomoya Budget（budget/） | 家計簿。明細の取り込み・分類・集計・グラフ、給与明細とインフラ | [budget/](https://tomoya-s-vb.github.io/tomoya-app/budget/) | [budget/quick.html](https://tomoya-s-vb.github.io/tomoya-app/budget/quick.html)（本体の右上「＋ 追加」から開く） |
 | Tomoya Study（study/） | 毎日の学習の記録 | [study/](https://tomoya-s-vb.github.io/tomoya-app/study/) | なし（以前の「クイック報告」は廃止。あとで作り直す予定） |
 | Tomoya Shelf（shelf/） | 本棚。Notion のインプットリストを表紙で並べる。タブは本棚（本だけ）・メディア（本以外）・食事処・持ち物。追加・編集・読書メモ・集計（前の books/ を開いても shelf/ に移る） | [shelf/](https://tomoya-s-vb.github.io/tomoya-app/shelf/) | 本体の「追加」タブ（Amazon のリンクか ISBN を貼る）。食事の記録は「食事処」タブの「＋ 記録する」 |
@@ -32,11 +32,11 @@ memo/
   memo.css               見た目
   memo-app.js            状態・ログイン・書き出し
   memo-ai.js             AI（整理・記事化・質問）と複製
-  memo-sync.js           読み込み・同期・オフラインの下書き・設定
-  memo-list.js           タグ・フォルダ・一覧
+  memo-sync.js           読み込み・同期・オフラインの下書き
+  memo-list.js           フォルダ・一覧
   memo-editor.js         メモを開く・編集画面・リンクの一覧
   memo-view.js           リンクをたたんだ表示（リンクのあるメモを開いたとき）と、編集との切り替え
-  memo-tools.js          時計・ストップウォッチ・タグの選択
+  memo-tools.js          時計・ストップウォッチ・自動保存
   memo-actions.js        テンプレート・保存・削除・キー操作
   memo-start.js          起動（必ず最後に読み込む）
   quick.html             クイックメモ

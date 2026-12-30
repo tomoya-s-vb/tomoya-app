@@ -204,7 +204,7 @@ async function saveQuickNote() {
     const { data: minRow } = await sb.from('notes').select('sort_order').order('sort_order', { ascending: true }).limit(1).maybeSingle();
     const minOrder = minRow ? (minRow.sort_order ?? 0) : 0;
     const { error } = await sb.from('notes').insert({
-      id: crypto.randomUUID(), user_id: uid, title, content, theme: [],
+      id: crypto.randomUUID(), user_id: uid, title, content,
       pinned: false, folder_id: folderId, sort_order: minOrder - 1,
       updated_at: new Date().toISOString(), last_writer_session: sessionId
     });
