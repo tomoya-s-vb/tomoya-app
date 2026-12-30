@@ -253,7 +253,7 @@ async function assignToFolder(id, folderId) {
   }
   const siblings = notes.filter(x => x.id !== id && (x.folder_id || null) === (folderId || null) && !!x.pinned === !!n.pinned);
   n.folder_id = folderId;
-  if (id === currentId && !inTrash) renderFolderSelect(folderId || null);
+  if (id === currentId && !inTrash) { renderFolderSelect(folderId || null); refreshReadView(); }
   n.sort_order = siblings.length ? Math.max(...siblings.map(x => x.sort_order ?? 0)) + 1 : 0;
   renderGrid();
   try { await sb.from('notes').update({ folder_id: folderId, sort_order: n.sort_order }).eq('id', id); }

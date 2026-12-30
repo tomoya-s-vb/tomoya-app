@@ -35,7 +35,7 @@ memo/
   memo-sync.js           読み込み・同期・オフラインの下書き
   memo-list.js           フォルダ・一覧
   memo-editor.js         メモを開く・編集画面・リンクの一覧
-  memo-view.js           リンクをたたんだ表示（リンクのあるメモを開いたとき）と、編集との切り替え
+  memo-view.js           リンクをたたんだ表示（Board フォルダのリンクのあるメモを開いたとき）と、編集との切り替え
   memo-tools.js          時計・ストップウォッチ・自動保存
   memo-actions.js        テンプレート・保存・削除・キー操作
   memo-start.js          起動（必ず最後に読み込む）

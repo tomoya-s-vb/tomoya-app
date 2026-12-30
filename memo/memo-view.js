@@ -1,4 +1,4 @@
-/* リンクをたたんだ表示（本文にリンクがあるメモだけ）
+/* リンクをたたんだ表示（📋Board フォルダの、本文にリンクがあるメモだけ）
    メモを開くと、掲示板（board/linkify.js）と同じ決まりで URL をタイトルのリンクに置きかえて見せる。
    リンク以外を押すと、押した文字の位置から編集（#e-input）に切り替わる。本文そのものは変えない。
    画面の各部分には、本文の何文字目にあたるか（data-a）を付けておき、押した場所や読んでいた場所を行き来させる。 */
@@ -91,6 +91,12 @@ function renderReadView() {
     (p.la < 0 ? esc(p.label) : seg(p.la, p.la + p.label.length)) + '</a>').join('');
 }
 
+/* いま開いているメモをたためるか。競合の比較中は色付けを見せたいので、たたまない */
+function canFold() {
+  if (!currentId || inTrash || conflictCtx) return false;
+  const note = notes.find(n => n.id === currentId);
+  return !!note && isBoardFolderId(note.folder_id) && hasLink(document.getElementById('e-input').value);
+}
 function setReading(on) {
   reading = on;
   document.getElementById('e-wrap').classList.toggle('reading', on);
@@ -98,21 +104,21 @@ function setReading(on) {
 }
 function updateReadButton() {
   const btn = document.getElementById('btn-read');
-  const show = !!currentId && !inTrash && !conflictCtx && (reading || hasLink(document.getElementById('e-input').value));
+  const show = canFold();
   btn.style.display = show ? '' : 'none';
   btn.innerHTML = reading ? '✏️<span class="ebtn-label">編集</span>' : '📖<span class="ebtn-label">たたむ</span>';
   btn.title = reading ? '編集する' : 'リンクをたたんで見る';
 }
-/* メモを開いたとき。競合の比較中は色付けを見せたいので、たたまない */
+/* メモを開いたとき */
 function openReadView() {
-  const on = !!currentId && !inTrash && !conflictCtx && hasLink(document.getElementById('e-input').value);
+  const on = canFold();
   if (on) renderReadView(); else document.getElementById('e-view').innerHTML = '';
   setReading(on);
 }
-/* 編集欄の中身が、入力以外で変わったとき（ほかの端末の変更・時刻の記録など） */
+/* 編集欄の中身が、入力以外で変わったとき、またはフォルダを移したとき（ほかの端末の変更・時刻の記録など） */
 function refreshReadView() {
   if (!reading) return updateReadButton();
-  if (conflictCtx || !hasLink(document.getElementById('e-input').value)) return setReading(false);
+  if (!canFold()) return setReading(false);
   const view = document.getElementById('e-view'), top = view.scrollTop;
   renderReadView();
   view.scrollTop = top;
