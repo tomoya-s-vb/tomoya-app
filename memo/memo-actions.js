@@ -3,7 +3,7 @@
    A template is simply a normal note filed under the built-in "テンプレ"
    entry (above 未分類 in the folder list) — so editing one is editing a note.
    The ＋ button lists them (plus a blank option); picking one creates a fresh
-   note from its title/content/tags with {{日付}} etc. filled in. With no
+   note from its title/content with {{日付}} etc. filled in. With no
    templates yet, ＋ goes straight to a blank note like before. */
 function isTemplateName(f) { return (f.name || '').trim() === TEMPLATE_FOLDER_NAME; }
 function isBoardName(f) { return isBoardFolderName(f.name); }
@@ -173,16 +173,15 @@ function createFromTemplate(tpl) {
   newNote({
     title: fillTemplatePlaceholders(tpl.title || '', now),
     content: fillTemplatePlaceholders(tpl.content || '', now),
-    theme: tpl.theme || [],
     folderId: realFolder ? activeFolder : ((activeFolder === FOLDER_DAILY || activeFolder === FOLDER_BOARD) ? undefined : null)
   });
 }
 
-/* `init` (optional): { title, content, theme, folderId } to start from — used
+/* `init` (optional): { title, content, folderId } to start from — used
    when creating from a template. Without it this is the plain blank new note. */
 async function newNote(init) {
   const t = init || {};
-  const title = t.title || '', content = t.content || '', theme = t.theme ? [...t.theme] : [];
+  const title = t.title || '', content = t.content || '';
   const id = crypto.randomUUID();
   const minOrder = notes.reduce((m,n) => Math.min(m, n.sort_order ?? 0), 0);
   let folderId;
@@ -196,12 +195,11 @@ async function newNote(init) {
     try { folderId = await ensureBoardFolder(); } catch(e) { folderId = null; }
   } else folderId = (activeFolder !== FOLDER_ALL && activeFolder !== FOLDER_UNFILED) ? activeFolder : null;
   const localNote = {
-    id, user_id: uid, title, content, theme, pinned: false, folder_id: folderId,
+    id, user_id: uid, title, content, pinned: false, folder_id: folderId,
     sort_order: minOrder - 1, updated_at: new Date().toISOString(),
     __pendingCreate: true
   };
   notes.unshift(localNote);
-  renderThemes();
   renderGrid();
   openNote(id);
   // Always land in the title (caret at its end); Enter there moves on to the body.
@@ -211,7 +209,7 @@ async function newNote(init) {
 
   try {
     const { data, error } = await sb.from('notes').insert({
-      id, user_id: uid, title, content, theme, last_writer_session: sessionId, pinned: false, folder_id: folderId,
+      id, user_id: uid, title, content, last_writer_session: sessionId, pinned: false, folder_id: folderId,
       sort_order: localNote.sort_order, updated_at: localNote.updated_at
     }).select().single();
     if (error) throw error;
@@ -221,7 +219,7 @@ async function newNote(init) {
     clearPendingDraft(id); // the row now exists — any draft written in the meantime becomes a normal 'update' on the next edit
   } catch(e) {
     // Offline — queue this as a pending creation; flushPendingEdits() inserts it once back online.
-    savePendingDraft(id, { type: 'create', title, content, theme, baseUpdatedAt: null, sort_order: localNote.sort_order, pinned: false, folder_id: folderId });
+    savePendingDraft(id, { type: 'create', title, content, baseUpdatedAt: null, sort_order: localNote.sort_order, pinned: false, folder_id: folderId });
     renderGrid();
   }
 }
@@ -262,7 +260,6 @@ async function doDelete() {
     notes = notes.filter(n => n.id !== currentId);
     currentId = null;
     closeEditor();
-    renderThemes();
     renderGrid();
   } catch(e) { console.error('Delete error:', e); setStatus('削除エラー', 'err'); }
 }
@@ -273,7 +270,7 @@ async function restoreNote() {
   if (!note) return;
   try {
     const minOrder = notes.reduce((m,n) => Math.min(m, n.sort_order ?? 0), 0);
-    await sb.from('notes').insert({ user_id: uid, title: note.title, content: note.content, theme: [], last_writer_session: sessionId, sort_order: minOrder - 1, updated_at: new Date().toISOString() });
+    await sb.from('notes').insert({ user_id: uid, title: note.title, content: note.content, last_writer_session: sessionId, sort_order: minOrder - 1, updated_at: new Date().toISOString() });
     await sb.from('trash').delete().eq('id', currentId);
     trashList = trashList.filter(n => n.id !== currentId);
     currentId = null;
@@ -286,7 +283,6 @@ async function toggleTrash() {
   inTrash   = !inTrash;
   currentId = null;
   query     = '';
-  activeTheme = null;
   activeFolder = FOLDER_ALL;
   document.getElementById('search-input').value    = '';
   document.getElementById('mob-search-input').value = '';
@@ -300,10 +296,8 @@ async function toggleTrash() {
   document.getElementById('mob-trash-btn').className = inTrash ? 'hbtn on' : 'hbtn';
   document.getElementById('mob-search').style.display = inTrash ? 'none' : '';
   document.getElementById('mob-folder-row').style.display = inTrash ? 'none' : '';
-  document.getElementById('mob-tags-row').style.display = inTrash ? 'none' : '';
   closeEditor();
   renderFolders();
-  renderThemes();
   renderGrid();
   if (inTrash) {
     const { data, error } = await sb.from('trash').select('id,title,content,deleted_at,original_id').order('deleted_at', { ascending: false });

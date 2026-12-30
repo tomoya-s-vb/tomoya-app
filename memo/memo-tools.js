@@ -1,4 +1,4 @@
-/* 時計・ストップウォッチ・集中モード・タグの選択 */
+/* 時計・ストップウォッチ・集中モード・自動保存 */
 /* ── Sidebar clock ── */
 (function initClock() {
   const ticks = document.getElementById('clock-ticks');
@@ -85,7 +85,6 @@ async function swInsertLine(line) {
     type: draft ? draft.type : (target.__pendingCreate ? 'create' : 'update'),
     title: draft ? draft.title : (target.title || ''),
     content: ins + (draft ? draft.content : (target.content || '')),
-    theme: draft ? draft.theme : (target.theme || []),
     baseUpdatedAt: draft ? draft.baseUpdatedAt : target.updated_at,
     sort_order: target.sort_order ?? 0, pinned: !!target.pinned, folder_id: target.folder_id || null
   };
@@ -188,89 +187,11 @@ function onEdit() {
   const type = (localNote && localNote.__pendingCreate) ? 'create' : 'update';
   savePendingDraft(currentId, draftFor(currentId, type, {
     title: document.getElementById('e-title').value,
-    content: document.getElementById('e-input').value,
-    theme: currentTags
+    content: document.getElementById('e-input').value
   }));
   clearTimeout(saveTimer);
   saveTimer = setTimeout(save, 900);
   scheduleConflictUpdate();
-}
-
-/* ── Tag chips: pick from existing tags, or type a new one and press Enter ── */
-function renderTagChips() {
-  const el = document.getElementById('e-tags-chips');
-  el.innerHTML = '';
-  currentTags.forEach(t => {
-    const chip = document.createElement('span');
-    chip.className = 'tag-chip removable';
-    chip.textContent = t;
-    if (!inTrash) {
-      const rm = document.createElement('button');
-      rm.type = 'button';
-      rm.textContent = '×';
-      rm.setAttribute('aria-label', 'タグを削除');
-      rm.onclick = () => removeTag(t);
-      chip.appendChild(rm);
-    }
-    el.appendChild(chip);
-  });
-}
-
-function addTag(t) {
-  t = t.trim();
-  if (!t || currentTags.includes(t)) return;
-  currentTags.push(t);
-  renderTagChips();
-  onEdit();
-}
-
-function removeTag(t) {
-  currentTags = currentTags.filter(x => x !== t);
-  renderTagChips();
-  onEdit();
-}
-
-function allKnownTags() {
-  const s = new Set();
-  notes.forEach(n => (n.theme || []).forEach(t => s.add(t)));
-  return [...s];
-}
-
-function onTagInput() {
-  const val = document.getElementById('e-tag-input').value.trim().toLowerCase();
-  const box = document.getElementById('e-tag-suggest');
-  box.innerHTML = '';
-  if (!val) { box.style.display = 'none'; return; }
-  const matches = allKnownTags().filter(t => !currentTags.includes(t) && t.toLowerCase().includes(val)).slice(0, 6);
-  if (!matches.length) { box.style.display = 'none'; return; }
-  matches.forEach(t => {
-    const item = document.createElement('div');
-    item.className = 'tag-suggest-item';
-    item.textContent = t;
-    item.onclick = () => pickSuggestion(t);
-    box.appendChild(item);
-  });
-  box.style.display = 'block';
-}
-
-function pickSuggestion(t) {
-  addTag(t);
-  const input = document.getElementById('e-tag-input');
-  input.value = '';
-  document.getElementById('e-tag-suggest').style.display = 'none';
-  input.focus();
-}
-
-function onTagKeydown(e) {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    const input = document.getElementById('e-tag-input');
-    addTag(input.value);
-    input.value = '';
-    document.getElementById('e-tag-suggest').style.display = 'none';
-  } else if (e.key === 'Escape') {
-    document.getElementById('e-tag-suggest').style.display = 'none';
-  }
 }
 
 /* If there's a debounced save still pending for the note currently open,
@@ -308,13 +229,12 @@ async function doSave() {
   if (!currentId || inTrash) return;
   const title   = document.getElementById('e-title').value;
   const content = document.getElementById('e-input').value;
-  const theme   = currentTags;
   const savingId = currentId;
   const localNote = notes.find(n => n.id === savingId);
   const isNew = !!(localNote && localNote.__pendingCreate);
   const baseUpdatedAt = editBaseUpdatedAt;
   try {
-    const result = await attemptSyncNote(savingId, { title, content, theme }, {
+    const result = await attemptSyncNote(savingId, { title, content }, {
       isNew, baseUpdatedAt,
       sort_order: localNote ? localNote.sort_order : 0,
       pinned: localNote ? !!localNote.pinned : false,
@@ -330,7 +250,6 @@ async function doSave() {
         document.getElementById('e-title').value = result.copy.title;
         updateConflictView();
       }
-      renderThemes();
       renderGrid();
       setStatus('他の端末の変更と競合したためコピーを保存しました');
       setTimeout(() => setStatus(''), 4000);
@@ -338,7 +257,6 @@ async function doSave() {
     }
 
     if ((result.mode === 'update' || result.mode === 'created' || result.mode === 'noop') && currentId === savingId) editBaseUpdatedAt = result.updatedAt;
-    renderThemes();
     renderGridRow(savingId);
     setStatus('保存済み ✓', 'ok');
     setTimeout(() => setStatus(''), 2500);

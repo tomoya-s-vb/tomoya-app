@@ -1,6 +1,5 @@
 /* メモを開く・編集画面・競合・リンク表示 */
 /* ── Open note / editor ── */
-let currentTags = [];
 let editBaseUpdatedAt = null;
 
 function openNote(id) {
@@ -23,13 +22,6 @@ function openNote(id) {
   document.getElementById('btn-res').style.display = inTrash ? '' : 'none';
   document.getElementById('btn-links').style.display = inTrash ? 'none' : '';
   document.getElementById('btn-duplicate').style.display = inTrash ? 'none' : '';
-
-  currentTags = pending ? [...(pending.theme || [])] : [...(note.theme || [])];
-  document.getElementById('e-tag-input').value = '';
-  document.getElementById('e-tag-input').disabled = inTrash;
-  document.getElementById('e-tag-input-wrap').style.display = inTrash ? 'none' : 'flex';
-  document.getElementById('e-tag-suggest').style.display = 'none';
-  renderTagChips();
 
   document.getElementById('e-folder-row').style.display = inTrash ? 'none' : 'flex';
   renderFolderSelect(note.folder_id || null);
@@ -306,7 +298,7 @@ function closeEditor() {
   updateConflictView();
 }
 
-/* Desktop: the editor pane is always visible, so switching folder/tag filters
+/* Desktop: the editor pane is always visible, so switching folder filters
    should immediately show something useful there — the top pinned note (or
    just the top note) of the new filter — rather than leaving stale content
    or an empty pane the user has to click into themselves. Mobile keeps its
