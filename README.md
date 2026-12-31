@@ -71,6 +71,7 @@ board/
 profile/
   index.html             自己紹介サイトの入力ツール（画面の部品）
   profile-edit.js        編集・プレビュー・保存・QR
+  profile-import.js      職歴・学歴・受賞歴の「まとめて貼り付け」を項目に変える処理
   profile-edit.css       見た目
   sql/                   データベースの設定（記録用の写し）
 books/

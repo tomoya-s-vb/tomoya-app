@@ -12,6 +12,7 @@ let keys = [], tab = 'base';   // tab：'base'（基本情報）か、ページ�
 const opened = new Set();   // 開いている枠（並べ替えても保つため、番号ではなく中身そのもので覚える）
 
 const newSection = (title, type, more) => ({ id: newId(), title, type, hidden: false, hero: false, wide: false, text: '', from: '', limit: '', items: [], ...more });
+const newItem = () => ({ id: newId(), when: '', tag: '', title: '', org: '', url: '', image: '', text: '', more: '' });
 const newPage = (title, sections) => ({ id: newId(), title, hidden: false, sections });
 /* 最初の骨組み。中身のないタブとセクションはサイトに出ない */
 function emptyDoc() {
@@ -70,6 +71,13 @@ function itemHtml(s, p, j) {
     ${field(q + '.text', card ? '要約（一覧に出る）' : '説明', { area: true })}
     ${table ? '' : field(q + '.more', 'くわしい説明（入れると「続きを読む」で専用のページが開く）', { area: true })}`);
 }
+/* まとめて貼り付ける欄。書きかけは、描き直しても消えないよう覚えておく */
+const bulk = new WeakMap();
+const bulkHtml = (s, p) => `<div class="bulk"><label>まとめて貼り付け（1行に1件）<textarea data-bulk="${p}" placeholder="${s.type === 'table'
+  ? '2024年7月：〇〇賞（〇〇学会）'
+  : '2018年4月：〇〇大学 △△課程 入学&#10;2020年3月：〇〇大学 △△課程 修了（修士(工学) 取得）'}">${esc(bulk.get(s) || '')}</textarea></label>
+  <button type="button" class="primary" data-act="bulk" data-list="${p}">一覧にする</button>
+  <p class="hint">${s.type === 'table' ? '最後のかっこ書きは「団体など」に入ります。' : '入学と修了、入社と退職のような行は、1つの項目にまとめます。終わりの行がないものは「現在」までになります。'}新しい順に並べ、できた項目は下で直せます。</p></div>`;
 function sectionHtml(s, p, home) {
   const items = HAS_ITEMS.includes(s.type);
   return fold(p, s, secTitle(s), 'card', `${tools(p.replace(/\.\d+$/, ''), Number(p.split('.').pop()), 'セクション')}
@@ -80,14 +88,15 @@ function sectionHtml(s, p, home) {
     ${s.type === 'cards' ? check(p + '.wide', 'カードを大きめに出す（横に2枚）') : ''}
     ${check(p + '.hidden', 'サイトに出さない')}
     ${s.type === 'pick' ? '' : field(p + '.text', items ? '一覧の前に出す説明（なくてもよい）' : s.type === 'text' ? '文章（「■」で始まる行は小見出しになります）' : '1行に1つずつ', { area: true })}
+    ${s.type === 'timeline' || s.type === 'table' ? bulkHtml(s, p) : ''}
     ${items ? s.items.map((_, j) => itemHtml(s, p, j)).join('') + addBtn(p + '.items', '項目を追加') : ''}`);
 }
 function baseHtml() {
   return `<h2>名前と肩書き</h2><div class="card">${imageField('photo', '写真')}
       <div class="row">${field('name', '名前')}${field('kana', '読みがな・ローマ字など')}</div>
       ${field('role', '肩書き・ひとこと')}${field('affiliation', '所属（1行に1つ）', { area: true })}</div>
-    <h2>SNS・リンク</h2><div class="card"><p class="hint">行き先を見て、note・X・GitHub などの印が自動でつきます。</p>
-      ${doc.links.map((_, i) => `<div class="row">${field(`links.${i}.label`, '名前', { cls: 'short', ph: 'note' })}${field(`links.${i}.url`, 'リンク', { type: 'url', ph: 'https:// または mailto:' })}</div>${tools('links', i, 'リンク')}`).join('')}
+    <h2>SNS・リンク</h2><div class="card"><p class="hint">アイコンを選ばなければ、行き先に合わせた簡易の印が出ます。公式のアイコンを使うときは、各サービスの公式ページから入手した画像を、色や形を変えずに選んでください。</p>
+      ${doc.links.map((_, i) => `<div class="row">${field(`links.${i}.label`, '名前', { cls: 'short', ph: 'note' })}${field(`links.${i}.url`, 'リンク', { type: 'url', ph: 'https:// または mailto:' })}</div>${imageField(`links.${i}.icon`, 'アイコン')}${tools('links', i, 'リンク')}`).join('')}
       ${addBtn('links', 'リンクを追加')}</div>
     <h2>関わっている団体（SNS の下に出る枠）</h2><div class="card">
       ${doc.orgs.map((_, i) => `<div class="row">${field(`orgs.${i}.name`, '団体の名前')}${field(`orgs.${i}.sub`, '補足（役割など）')}</div>${field(`orgs.${i}.url`, 'リンク（あれば）', { type: 'url', ph: 'https://' })}${tools('orgs', i, '団体')}`).join('')}
@@ -113,6 +122,7 @@ function changed() {
   try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ uid, savedAt, doc })); } catch (e) {}
 }
 $('edit').addEventListener('input', e => {
+  if (e.target.dataset.bulk) return void bulk.set(at(e.target.dataset.bulk), e.target.value);
   const f = e.target.dataset.f;
   if (!f) return;
   const parts = f.split('.'), last = parts.pop();
@@ -134,14 +144,22 @@ $('edit').addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
   const act = b.dataset.act, name = b.dataset.list, i = Number(b.dataset.i);
-  if (act === 'image-del') {
+  if (act === 'bulk') {
+    const s = at(name), { items, rest } = parseCareer(bulk.get(s), s.type === 'table');
+    if (!items.length) return toast(rest.length ? '「2018年4月：」のように、日付で始まる行にしてください' : '職歴や学歴を貼り付けてください');
+    const { added, updated } = mergeCareer(s.items, items, it => ({ ...newItem(), ...it }));
+    bulk.set(s, rest.join('\n'));   // 読み取れなかった行は、欄に残す
+    toast([added && `${added}件を追加`, updated && `${updated}件を更新`].filter(Boolean).join('、') || '新しい項目はありませんでした');
+    if (rest.length) alert(`日付を読み取れなかった行が${rest.length}行あります。\n貼り付け欄に残したので、直してもう一度「一覧にする」を押してください。`);
+    if (!added && !updated) return renderEdit();
+  } else if (act === 'image-del') {
     const parts = name.split('.'), last = parts.pop();
     (parts.length ? at(parts.join('.')) : doc)[last] = '';
   } else {
     const list = at(name), kind = name.split('.').pop();
     if (act === 'add') {
-      const x = kind === 'links' ? { label: '', url: '' } : kind === 'orgs' ? { name: '', sub: '', url: '' } : kind === 'pages' ? newPage('', [])
-        : kind === 'sections' ? newSection('', 'cards') : { id: newId(), when: '', tag: '', title: '', org: '', url: '', image: '', text: '', more: '' };
+      const x = kind === 'links' ? { label: '', url: '', icon: '' } : kind === 'orgs' ? { name: '', sub: '', url: '' } : kind === 'pages' ? newPage('', [])
+        : kind === 'sections' ? newSection('', 'cards') : newItem();
       list.push(x); opened.add(x);
     } else if (act === 'del') {
       const x = list[i];
@@ -157,22 +175,27 @@ $('edit').addEventListener('click', e => {
   changed();
   renderEdit();
 });
-/* 画像は切り抜いて縮め、中身といっしょに保存する（顔写真は正方形、カードは横長） */
+/* 画像は切り抜いて縮め、中身といっしょに保存する（顔写真は正方形、カードは横長）。
+   SNS のアイコンは、公式の画像の形を変えないよう、切り抜かずに全体を収める */
 $('edit').addEventListener('change', async e => {
   const path = e.target.dataset.image;
   if (!path || !e.target.files[0]) return;
   const parts = path.split('.'), last = parts.pop(), target = parts.length ? at(parts.join('.')) : doc;
-  const [w, h] = path === 'photo' ? [400, 400] : [640, 360];
+  const icon = last === 'icon', [w, h] = icon ? [176, 176] : path === 'photo' ? [400, 400] : [640, 360];
+  const src = URL.createObjectURL(e.target.files[0]);
   try {
-    const img = await createImageBitmap(e.target.files[0]);
-    const k = Math.max(w / img.width, h / img.height), c = document.createElement('canvas');
+    const img = new Image();   // createImageBitmap は SVG を読めない
+    img.src = src;
+    await img.decode();
+    const k = Math[icon ? 'min' : 'max'](w / img.width, h / img.height), c = document.createElement('canvas');
     c.width = w; c.height = h;
     const g = c.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+    if (!icon) { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); }
     g.drawImage(img, (w - img.width * k) / 2, (h - img.height * k) / 2, img.width * k, img.height * k);
-    target[last] = c.toDataURL('image/jpeg', .8);
+    target[last] = icon ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', .8);
     changed(); renderEdit();
   } catch (err) { toast('この画像は読み込めませんでした'); }
+  finally { URL.revokeObjectURL(src); }
 });
 
 /* ---- プレビュー。サイト本体を枠の中に開き、保存前の中身を渡して見せる ---- */
