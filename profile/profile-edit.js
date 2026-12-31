@@ -1,61 +1,110 @@
-/* 自己紹介の編集画面。中身（doc）を直して「保存」すると、そのまま公開ページに出る。
-   保存前の書きかけは端末に控え、次に開いたときに戻す。 */
+/* 自己紹介サイトの入力ツール。サイト本体（表示する側）は別のリポジトリにあり、ここは中身を書くだけ。
+   「保存」を押すと、そのままサイトに出る。保存前の書きかけは端末に控え、次に開いたときに戻す。
+   データの形は、サイト側の view.js の先頭に書いてある。形を変えるときは両方を直す。 */
+const SITE_URL = 'https://tomoya-s-vb.github.io/profile/';   // サイト本体の場所。QR にも入る
 const sb = createSb();
 const DRAFT_KEY = 'profileDraft';
 const $ = id => document.getElementById(id);
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => b.toString(16).padStart(2, '0')).join('');
+const okUrl = u => /^(https?:\/\/|mailto:|tel:)/i.test(String(u || '').trim());
 let uid = null, doc = null, savedAt = null, dirty = false, saving = false, edits = 0;
-let keys = [];
-const opened = new Set();   // 開いているセクション（並べ替えても保つため、番号ではなく中身そのもので覚える）
+let keys = [], tab = 'base';   // tab：'base'（基本情報）か、ページの id
+const opened = new Set();   // 開いている枠（並べ替えても保つため、番号ではなく中身そのもので覚える）
 
-const emptyDoc = () => ({
-  name: '', roman: '', headline: '', photo: '', lead: '', links: [],
-  sections: [['自己紹介', 'text'], ['お知らせ', 'items'], ['いま取り組んでいること', 'items'], ['経歴', 'items'], ['書いたもの', 'items'], ['興味・関心', 'tags'], ['連絡先', 'text']]
-    .map(([title, type]) => ({ title, type, hidden: false, text: '', items: [] })),
-});
+const newSection = (title, type, more) => ({ id: newId(), title, type, hidden: false, hero: false, wide: false, text: '', from: '', limit: '', items: [], ...more });
+const newPage = (title, sections) => ({ id: newId(), title, hidden: false, sections });
+/* 最初の骨組み。中身のないタブとセクションはサイトに出ない */
+function emptyDoc() {
+  const news = newSection('お知らせ', 'cards'), career = newSection('経歴', 'timeline'), school = newSection('学歴', 'timeline');
+  const themes = newSection('活動テーマ', 'cards', { wide: true }), now = newSection('進行中のプロジェクト', 'cards'), articles = newSection('主な記事', 'cards', { wide: true });
+  const pick = (s, limit, more) => newSection(s.title, 'pick', { from: s.id, limit, ...more });
+  return { name: '', kana: '', role: '', affiliation: '', photo: '', footer: '', links: [], orgs: [], pages: [
+    newPage('ホーム', [newSection('プロフィール', 'text', { hero: true }), pick(school, '3', { hero: true }), newSection('興味・関心', 'tags', { hero: true }),
+      newSection('活動について', 'text'), pick(news, '3'), pick(themes, '2'), pick(now, '3'), pick(articles, '4')]),
+    newPage('お知らせ', [news]),
+    newPage('経歴詳細', [career, school, newSection('受賞歴', 'table')]),
+    newPage('活動テーマ', [themes]),
+    newPage('プロジェクト', [now, newSection('終了したプロジェクト', 'cards')]),
+    newPage('主な記事', [articles]),
+    newPage('実績一覧', [newSection('実績', 'list')]),
+  ] };
+}
 
-/* ---- 編集の画面。入力欄の data-f は doc の中の場所（例：sections.0.title） ---- */
+/* ---- 編集の画面。入力欄の data-f は doc の中の場所（例：pages.0.title） ---- */
+const TYPES = { text: '文章', tags: '短い言葉', cards: 'カード', timeline: '年表', table: '表', list: '1行1件の一覧', pick: 'ほかのタブから抜粋' };
+const HAS_ITEMS = ['cards', 'timeline', 'table'];
 const at = path => path.split('.').reduce((o, k) => o[k], doc);
 const field = (path, label, { area, cls = '', ph = '', type = 'text' } = {}) => `<label class="${cls}">${label}${area
   ? `<textarea data-f="${path}" placeholder="${ph}">${esc(at(path))}</textarea>`
   : `<input type="${type}" data-f="${path}" value="${esc(at(path))}" placeholder="${ph}"${type === 'url' ? ' autocapitalize="off"' : ''}>`}</label>`;
+const check = (path, label) => `<label class="check"><input type="checkbox" data-f="${path}"${at(path) ? ' checked' : ''}>${label}</label>`;
+const select = (path, label, options) => `<label class="short">${label}<select data-f="${path}">${options.map(([v, t]) => `<option value="${esc(v)}"${at(path) === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
 const tools = (list, i, name) => `<div class="tools">
   <button type="button" data-act="up" data-list="${list}" data-i="${i}"${i ? '' : ' disabled'} aria-label="${name}を上へ">↑ 上へ</button>
   <button type="button" data-act="down" data-list="${list}" data-i="${i}"${i < at(list).length - 1 ? '' : ' disabled'} aria-label="${name}を下へ">↓ 下へ</button>
   <button type="button" class="del" data-act="del" data-list="${list}" data-i="${i}">${name}を削除</button></div>`;
-const summaryHtml = s => `${esc(s.title || '無題')}<small>${s.hidden ? '非表示' : s.type === 'items' ? s.items.length + '件' : ''}</small>`;
+const addBtn = (list, label) => `<button type="button" class="sub" data-act="add" data-list="${list}">＋ ${label}</button>`;
+const imageField = (path, label) => `<div class="photo">${at(path) ? `<img src="${esc(at(path))}" alt="いまの画像"${path === 'photo' ? ' class="round"' : ''}>` : ''}
+  <label class="file">${label}を${at(path) ? '変える' : '選ぶ'}<input type="file" data-image="${path}" accept="image/*"></label>
+  ${at(path) ? `<button type="button" class="sub" data-act="image-del" data-list="${path}">外す</button>` : ''}</div>`;
+/* 抜粋の元にできるセクション（項目を持つもの） */
+const sources = () => doc.pages.flatMap(p => p.sections.filter(s => HAS_ITEMS.includes(s.type)).map(s => [s.id, `${p.title || '無題'}：${s.title || '無題'}`]));
 
-function sectionHtml(s, i) {
-  const p = `sections.${i}`;
-  return `<details class="card" data-sec="${i}"${opened.has(s) ? ' open' : ''}><summary>${summaryHtml(s)}</summary><div class="inner">
-    ${tools('sections', i, 'セクション')}
-    <div class="row">${field(p + '.title', '見出し')}
-      <label class="short">形<select data-f="${p}.type"><option value="text"${s.type === 'text' ? ' selected' : ''}>文章</option><option value="items"${s.type === 'items' ? ' selected' : ''}>一覧</option><option value="tags"${s.type === 'tags' ? ' selected' : ''}>短い言葉</option></select></label>
-      ${s.type === 'items' ? field(p + '.limit', '最初に出す件数', { cls: 'short', ph: '空なら全部' }) : ''}</div>
-    <label class="check"><input type="checkbox" data-f="${p}.hidden"${s.hidden ? ' checked' : ''}>公開ページに出さない</label>
-    ${s.type === 'items'
-      ? s.items.map((_, j) => { const q = `${p}.items.${j}`; return `<div class="item">
-          <div class="row">${field(q + '.when', '時期', { cls: 'short', ph: '2026年4月〜' })}${field(q + '.tag', '分類', { cls: 'short', ph: '研究' })}</div>
-          ${field(q + '.title', 'タイトル')}
-          ${field(q + '.url', 'リンク（あれば）', { type: 'url', ph: 'https://' })}
-          ${field(q + '.text', '説明', { area: true })}${field(q + '.more', 'くわしい説明（「続きを読む」で開く）', { area: true })}
-          ${tools(p + '.items', j, '項目')}</div>`; }).join('')
-        + `<button type="button" class="sub" data-act="add" data-list="${p}.items">＋ 項目を追加</button>`
-      : field(p + '.text', s.type === 'tags' ? '1行に1つずつ' : '文章（「■」か「## 」で始まる行は小見出しになります）', { area: true })}
-  </div></details>`;
+/* 閉じた枠に出す見出し */
+const secTitle = s => {
+  const src = s.type === 'pick' && sources().find(x => x[0] === s.from);
+  const note = [s.hidden && '非表示', TYPES[s.type] + (HAS_ITEMS.includes(s.type) ? ` ${s.items.length}件` : ''), s.type === 'pick' && (src ? src[1] : '元が未選択')].filter(Boolean).join('・');
+  return `${esc(s.title || '無題')}<small>${esc(note)}</small>`;
+};
+const itemTitle = it => `${esc(it.title || '無題')}${it.when ? `<small>${esc(it.when)}</small>` : ''}`;
+const fold = (path, obj, title, cls, body) => `<details class="${cls}" data-fold="${path}"${opened.has(obj) ? ' open' : ''}><summary>${title}</summary><div class="inner">${body}</div></details>`;
+
+function itemHtml(s, p, j) {
+  const q = `${p}.items.${j}`, it = s.items[j], card = s.type === 'cards', table = s.type === 'table';
+  return fold(q, it, itemTitle(it), 'item', `${tools(p + '.items', j, '項目')}
+    ${field(q + '.title', table ? '名前（賞・資格など）' : 'タイトル')}
+    <div class="row">${field(q + '.when', '時期', { cls: 'short', ph: '2026年4月 – 現在' })}${field(q + '.org', table ? '団体など' : '所属・団体など')}
+      ${card ? field(q + '.tag', '分類', { cls: 'short' }) : ''}</div>
+    ${field(q + '.url', 'リンク（あれば）', { type: 'url', ph: 'https://' })}
+    ${card ? imageField(q + '.image', '画像') : ''}
+    ${field(q + '.text', card ? '要約（一覧に出る）' : '説明', { area: true })}
+    ${table ? '' : field(q + '.more', 'くわしい説明（入れると「続きを読む」で専用のページが開く）', { area: true })}`);
+}
+function sectionHtml(s, p, home) {
+  const items = HAS_ITEMS.includes(s.type);
+  return fold(p, s, secTitle(s), 'card', `${tools(p.replace(/\.\d+$/, ''), Number(p.split('.').pop()), 'セクション')}
+    <div class="row">${field(p + '.title', '見出し')}${select(p + '.type', '形', Object.entries(TYPES))}</div>
+    ${s.type === 'pick' ? `<div class="row">${select(p + '.from', '抜粋する元', [['', '選んでください'], ...sources()])}${field(p + '.limit', '出す件数', { cls: 'short', ph: '3' })}</div>
+      <p class="hint">元のタブの上から順に出します。内容は元のタブで直します。</p>` : ''}
+    ${home ? check(p + '.hero', '名前の横（ホームの上段）に出す') : ''}
+    ${s.type === 'cards' ? check(p + '.wide', 'カードを大きめに出す（横に2枚）') : ''}
+    ${check(p + '.hidden', 'サイトに出さない')}
+    ${s.type === 'pick' ? '' : field(p + '.text', items ? '一覧の前に出す説明（なくてもよい）' : s.type === 'text' ? '文章（「■」で始まる行は小見出しになります）' : '1行に1つずつ', { area: true })}
+    ${items ? s.items.map((_, j) => itemHtml(s, p, j)).join('') + addBtn(p + '.items', '項目を追加') : ''}`);
+}
+function baseHtml() {
+  return `<h2>名前と肩書き</h2><div class="card">${imageField('photo', '写真')}
+      <div class="row">${field('name', '名前')}${field('kana', '読みがな・ローマ字など')}</div>
+      ${field('role', '肩書き・ひとこと')}${field('affiliation', '所属（1行に1つ）', { area: true })}</div>
+    <h2>SNS・リンク</h2><div class="card"><p class="hint">行き先を見て、note・X・GitHub などの印が自動でつきます。</p>
+      ${doc.links.map((_, i) => `<div class="row">${field(`links.${i}.label`, '名前', { cls: 'short', ph: 'note' })}${field(`links.${i}.url`, 'リンク', { type: 'url', ph: 'https:// または mailto:' })}</div>${tools('links', i, 'リンク')}`).join('')}
+      ${addBtn('links', 'リンクを追加')}</div>
+    <h2>関わっている団体（SNS の下に出る枠）</h2><div class="card">
+      ${doc.orgs.map((_, i) => `<div class="row">${field(`orgs.${i}.name`, '団体の名前')}${field(`orgs.${i}.sub`, '補足（役割など）')}</div>${field(`orgs.${i}.url`, 'リンク（あれば）', { type: 'url', ph: 'https://' })}${tools('orgs', i, '団体')}`).join('')}
+      ${addBtn('orgs', '団体を追加')}</div>
+    <h2>いちばん下の文</h2><div class="card">${field('footer', 'フッター（なくてもよい）')}</div>
+    <h2>タブ</h2><div class="card"><p class="hint">いちばん上がホームになります。中身のないタブはサイトに出ません。</p>
+      ${doc.pages.map((_, i) => `${field(`pages.${i}.title`, i ? 'タブの名前' : 'タブの名前（ホーム）')}${i || doc.pages[i].hidden ? check(`pages.${i}.hidden`, 'サイトに出さない') : ''}${tools('pages', i, 'タブ')}`).join('')}
+      ${addBtn('pages', 'タブを追加')}</div>`;
 }
 function renderEdit() {
-  $('edit').innerHTML = `<h2>基本</h2><div class="card">
-    <div class="photo">${doc.photo ? `<img src="${esc(doc.photo)}" alt="いまの写真">` : ''}
-      <label class="file">${doc.photo ? '写真を変える' : '写真を選ぶ'}<input type="file" id="photo" accept="image/*"></label>
-      ${doc.photo ? '<button type="button" class="sub" data-act="photo-del">写真を外す</button>' : ''}</div>
-    <div class="row">${field('name', '名前')}${field('roman', 'ローマ字など')}</div>
-    ${field('headline', '肩書き・ひとこと')}
-    ${field('lead', '最初に出す短い紹介文', { area: true })}</div>
-  <h2>SNS・リンク</h2><div class="card">
-    ${doc.links.map((_, i) => `<div class="row">${field(`links.${i}.label`, '名前', { cls: 'short', ph: 'note' })}${field(`links.${i}.url`, 'リンク', { type: 'url', ph: 'https:// または mailto:' })}</div>${tools('links', i, 'リンク')}`).join('')}
-    <button type="button" class="sub" data-act="add" data-list="links">＋ リンクを追加</button></div>
-  <h2>セクション</h2>${doc.sections.map(sectionHtml).join('')}
-  <button type="button" class="sub" data-act="add" data-list="sections">＋ セクションを追加</button>`;
+  const n = doc.pages.findIndex(p => p.id === tab);
+  if (n < 0) tab = 'base';
+  const list = `pages.${n}.sections`;
+  $('edit').innerHTML = `<div class="tabs" role="group" aria-label="編集するタブ">
+      ${[['base', '基本情報'], ...doc.pages.map(p => [p.id, p.title || '無題'])].map(([id, t]) => `<button type="button" data-tab="${esc(id)}"${id === tab ? ' class="on" aria-current="true"' : ''}>${esc(t)}</button>`).join('')}</div>
+    ${n < 0 ? baseHtml() : `${doc.pages[n].hidden ? '<p class="hint">このタブは「サイトに出さない」になっています（基本情報で変えられます）。</p>' : ''}
+      ${doc.pages[n].sections.map((s, i) => sectionHtml(s, `${list}.${i}`, n === 0)).join('')}${addBtn(list, 'セクションを追加')}`}`;
 }
 
 function changed() {
@@ -69,29 +118,36 @@ $('edit').addEventListener('input', e => {
   const parts = f.split('.'), last = parts.pop();
   (parts.length ? at(parts.join('.')) : doc)[last] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
   changed();
-  if (parts[0] !== 'sections') return;
-  if (parts.length === 2 && last === 'type') return renderEdit();
-  $('edit').querySelector(`[data-sec="${parts[1]}"] summary`).innerHTML = summaryHtml(doc.sections[parts[1]]);
+  if (last === 'type' || last === 'from') return renderEdit();
+  // 閉じた枠の見出しにも反映する（入力中の欄は描き直さない）
+  for (let el = e.target.closest('[data-fold]'); el; el = el.parentElement.closest('[data-fold]')) {
+    const o = at(el.dataset.fold);
+    el.querySelector('summary').innerHTML = o.type ? secTitle(o) : itemTitle(o);
+  }
 });
 $('edit').addEventListener('toggle', e => {
-  const s = e.target.isConnected && doc.sections[e.target.dataset.sec];
-  if (s) opened[e.target.open ? 'add' : 'delete'](s);
+  if (e.target.isConnected && e.target.dataset.fold) opened[e.target.open ? 'add' : 'delete'](at(e.target.dataset.fold));
 }, true);
 $('edit').addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]');
+  if (t) { tab = t.dataset.tab; renderEdit(); scrollTo(0, 0); return; }
   const b = e.target.closest('[data-act]');
   if (!b) return;
-  const act = b.dataset.act, i = Number(b.dataset.i);
-  if (act === 'photo-del') doc.photo = '';
-  else {
-    const name = b.dataset.list, list = at(name);
+  const act = b.dataset.act, name = b.dataset.list, i = Number(b.dataset.i);
+  if (act === 'image-del') {
+    const parts = name.split('.'), last = parts.pop();
+    (parts.length ? at(parts.join('.')) : doc)[last] = '';
+  } else {
+    const list = at(name), kind = name.split('.').pop();
     if (act === 'add') {
-      if (name === 'links') list.push({ label: '', url: '' });
-      else if (name === 'sections') { const s = { title: '', type: 'items', hidden: false, text: '', items: [] }; list.push(s); opened.add(s); }
-      else list.push({ when: '', tag: '', title: '', url: '', text: '', more: '' });
+      const x = kind === 'links' ? { label: '', url: '' } : kind === 'orgs' ? { name: '', sub: '', url: '' } : kind === 'pages' ? newPage('', [])
+        : kind === 'sections' ? newSection('', 'cards') : { id: newId(), when: '', tag: '', title: '', org: '', url: '', image: '', text: '', more: '' };
+      list.push(x); opened.add(x);
     } else if (act === 'del') {
       const x = list[i];
-      const filled = (x.items && x.items.length) || ['label', 'url', 'title', 'text', 'when', 'tag', 'more'].some(k => x[k]);
-      if (filled && !confirm(`「${x.title || x.label || x.url || '無題'}」を削除しますか？`)) return;
+      if (kind === 'pages' && list.length === 1) return toast('タブは1つ以上必要です');
+      const filled = Object.entries(x).some(([k, v]) => !['id', 'type', 'from', 'limit'].includes(k) && typeof v !== 'boolean' && v.length);
+      if (filled && !confirm(`「${x.title || x.label || x.name || x.url || '無題'}」を${kind === 'pages' || kind === 'sections' ? '、中身ごと' : ''}削除しますか？`)) return;
       list.splice(i, 1);
     } else {
       const j = act === 'up' ? i - 1 : i + 1;
@@ -101,25 +157,39 @@ $('edit').addEventListener('click', e => {
   changed();
   renderEdit();
 });
-/* 写真は、真ん中を正方形に切り抜いて 360px に縮め、中身といっしょに保存する */
+/* 画像は切り抜いて縮め、中身といっしょに保存する（顔写真は正方形、カードは横長） */
 $('edit').addEventListener('change', async e => {
-  if (e.target.id !== 'photo' || !e.target.files[0]) return;
+  const path = e.target.dataset.image;
+  if (!path || !e.target.files[0]) return;
+  const parts = path.split('.'), last = parts.pop(), target = parts.length ? at(parts.join('.')) : doc;
+  const [w, h] = path === 'photo' ? [400, 400] : [640, 360];
   try {
     const img = await createImageBitmap(e.target.files[0]);
-    const n = Math.min(img.width, img.height), c = document.createElement('canvas');
-    c.width = c.height = 360;
+    const k = Math.max(w / img.width, h / img.height), c = document.createElement('canvas');
+    c.width = w; c.height = h;
     const g = c.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, 360, 360);
-    g.drawImage(img, (img.width - n) / 2, (img.height - n) / 2, n, n, 0, 0, 360, 360);
-    doc.photo = c.toDataURL('image/jpeg', .85);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+    g.drawImage(img, (w - img.width * k) / 2, (h - img.height * k) / 2, img.width * k, img.height * k);
+    target[last] = c.toDataURL('image/jpeg', .8);
     changed(); renderEdit();
-  } catch (err) { toast('この写真は読み込めませんでした'); }
+  } catch (err) { toast('この画像は読み込めませんでした'); }
+});
+
+/* ---- プレビュー。サイト本体を枠の中に開き、保存前の中身を渡して見せる ---- */
+function showPreview() {
+  const f = $('preview').querySelector('iframe');
+  if (f) f.contentWindow.postMessage({ type: 'profile-preview', data: doc }, new URL(SITE_URL).origin);
+  else $('preview').innerHTML = `<iframe src="${SITE_URL}#preview=1" title="サイトのプレビュー"></iframe>`;
+}
+window.addEventListener('message', e => {
+  const f = $('preview').querySelector('iframe');
+  if (f && e.source === f.contentWindow && e.origin === new URL(SITE_URL).origin && e.data && e.data.type === 'profile-ready') showPreview();
 });
 
 /* ---- 保存。ほかの端末で先に保存されていたら、上書きせずに知らせる ---- */
 async function save() {
   if (saving || !dirty) return;
-  const bad = [...doc.links, ...doc.sections.flatMap(s => s.items)].find(x => (x.url || '').trim() && !safeUrl(x.url));
+  const bad = [...doc.links, ...doc.orgs, ...doc.pages.flatMap(p => p.sections.flatMap(s => s.items))].find(x => (x.url || '').trim() && !okUrl(x.url));
   if (bad) return toast(`リンクは https:// から入れてください：${bad.url}`);
   saving = true; $('save').disabled = true;
   const n = edits, row = { data: doc, updated_at: new Date().toISOString() };
@@ -140,7 +210,7 @@ $('save').onclick = save;
 window.addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
 
 /* ---- QR ---- */
-const keyUrl = k => new URL('./', location.href).href + '#k=' + k.key;
+const keyUrl = k => SITE_URL + '#k=' + k.key;
 function newKey() {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 }
@@ -195,7 +265,7 @@ $('views').addEventListener('click', e => {
   if (!v || !doc) return;
   for (const b of $('views').children) b.classList.toggle('on', b === e.target);
   for (const id of ['edit', 'preview', 'qr']) $(id).hidden = id !== v;
-  if (v === 'preview') $('preview').innerHTML = renderProfile(doc);
+  if (v === 'preview') showPreview();
   if (v === 'qr') renderKeys();
   scrollTo(0, 0);
 });

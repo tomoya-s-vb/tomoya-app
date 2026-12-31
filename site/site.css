@@ -1,0 +1,130 @@
+/* 自己紹介サイトの見た目。色は下の変数だけで変えられる（紫が基本）。 */
+:root {
+  --bg: #faf8fd; --card: #fff; --line: #e2d9f0; --text: #241c33; --sub: #675c7a;
+  --main: #6b3fa8; --soft: #efe7fa; --hero: #f1eafb;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #15111d; --card: #1f192b; --line: #372d4b; --text: #f0ebf8; --sub: #ab9fbf; --main: #c5a5f3; --soft: #2d2440; --hero: #1d1630; }
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--text); font: 15px/1.85 'BIZ UDPGothic', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Noto Sans CJK JP', 'Yu Gothic UI', Meiryo, sans-serif; overflow-wrap: anywhere; }
+button { border: none; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+a, .title-link:hover, .more { color: var(--main); }
+a { text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
+ul, ol { list-style: none; }
+p { white-space: pre-wrap; }
+p + p, h3 + p { margin-top: 6px; }
+
+.message { padding: 30vh 24px 0; text-align: center; color: var(--sub); font-size: 14px; line-height: 2; }
+.wait { animation: show 0s .5s both; }
+@keyframes show { from { visibility: hidden; } to { visibility: visible; } }
+
+/* 上のタブ */
+header { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
+.head-in { display: flex; align-items: center; gap: 28px; max-width: 1120px; margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left)); min-height: 60px; }
+.brand { font-size: 17px; font-weight: 700; flex: none; }
+nav { display: flex; flex-wrap: wrap; gap: 0 26px; }
+nav button { padding: 8px 0; font-size: 14px; }
+nav button:hover { color: var(--main); }
+nav button[aria-current] { color: var(--main); font-weight: 700; box-shadow: inset 0 -2px var(--main); }
+.menu { display: none; }
+
+/* ホームの上段：左に人物、右にプロフィールなど */
+.hero { background: var(--hero); }
+.hero-in { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 64px; max-width: 1120px; margin: 0 auto; padding: 64px 20px; }
+.who { text-align: center; }
+.photo { display: block; width: 180px; height: 180px; margin: 0 auto 18px; border-radius: 50%; object-fit: cover; }
+.kana { color: var(--sub); font-size: 14px; line-height: 1.5; }
+.who h1 { font-size: 32px; line-height: 1.4; }
+.role { margin: 6px 0; color: var(--main); font-weight: 700; }
+.aff { font-size: 14px; }
+.sns { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 20px; }
+.sns a { display: block; width: 60px; color: var(--sub); font-size: 11px; line-height: 1.4; text-decoration: none; }
+.sns svg { display: block; width: 44px; height: 44px; margin: 0 auto 4px; padding: 12px; border: 1px solid var(--line); border-radius: 50%; background: var(--card); }
+.sns a:hover { color: var(--main); }
+.orgs { display: grid; gap: 10px; margin-top: 22px; text-align: left; }
+.orgs li > * { display: block; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font-size: 14px; line-height: 1.6; text-decoration: none; }
+.orgs li > a:hover b { color: var(--main); }
+.orgs small { display: block; color: var(--sub); font-size: 12px; }
+.hero-main section { margin-bottom: 36px; }
+.hero-main section:last-child { margin-bottom: 0; }
+.hero-main h2 { margin-bottom: 12px; font-size: 21px; line-height: 1.5; }
+.mini { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.mini li { padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 13px; line-height: 1.7; }
+.mini h3 { font-size: 15px; }
+.tags { display: flex; flex-wrap: wrap; gap: 10px; }
+.tags li { padding: 6px 16px; border: 1px solid var(--line); border-radius: 100px; background: var(--card); font-size: 14px; }
+
+/* 横幅いっぱいのセクション */
+main > section, article { max-width: 1040px; margin: 0 auto; padding: 60px 20px 0; }
+main > section:last-child, article { padding-bottom: 80px; }
+main > section > h2 { margin-bottom: 26px; font-size: 24px; line-height: 1.5; text-align: center; }
+main > section > .text, .lead { max-width: 680px; margin: 0 auto; }
+.lead { margin-bottom: 26px; }
+main > section > .tags { justify-content: center; }
+.text h3 { margin-top: 20px; color: var(--main); font-size: 15px; }
+.text h3:first-child { margin-top: 0; }
+.all { display: table; margin: 28px auto 0; padding: 8px 20px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); font-size: 13px; text-decoration: none; }
+.all:hover { border-color: var(--main); color: var(--main); }
+.tag { display: inline-block; padding: 1px 10px; border-radius: 100px; background: var(--soft); color: var(--main); font-size: 12px; }
+.when { color: var(--sub); font-size: 13px; }
+.org { color: var(--main); font-size: 14px; }
+.title-link { color: inherit; font-weight: inherit; }
+.more { display: block; padding: 6px 0 0; font-size: 13px; }
+
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.cards.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cards li { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+.cards img, .noimage { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--soft); }
+.card-body { flex: 1; display: flex; flex-direction: column; align-items: flex-start; padding: 20px; }
+.card-body h3 { margin: 6px 0; font-size: 16px; line-height: 1.6; }
+.card-body .more { margin-top: auto; }
+.summary { margin-bottom: 8px; color: var(--sub); font-size: 14px; }
+
+.timeline { max-width: 820px; margin: 0 auto; padding-left: 26px; border-left: 2px solid var(--main); }
+.timeline li { position: relative; margin-bottom: 18px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 14px; }
+.timeline li:last-child { margin-bottom: 0; }
+.timeline li::before { content: ''; position: absolute; left: -34px; top: 24px; width: 13px; height: 13px; border: 2px solid var(--main); border-radius: 50%; background: var(--bg); }
+.line-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 16px; }
+.line-head h3 { font-size: 16px; }
+
+table { width: 100%; max-width: 820px; margin: 0 auto; border-collapse: collapse; font-size: 14px; }
+td { padding: 11px 12px 11px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.when { width: 6.5em; white-space: nowrap; }
+td.org { width: 34%; padding-right: 0; }
+.works { max-width: 820px; margin: 0 auto; padding-left: 2em; list-style: decimal; font-size: 14px; }
+.works li { padding: 7px 0 7px 4px; }
+.works li::marker { color: var(--sub); }
+
+article { max-width: 760px; }
+article h1 { margin: 10px 0 6px; font-size: 25px; line-height: 1.5; }
+article img { display: block; width: 100%; margin-top: 20px; border-radius: 12px; }
+article .text { margin-top: 22px; }
+article .text p + p { margin-top: 14px; }
+.back { display: block; margin-bottom: 22px; color: var(--sub); font-size: 13px; }
+.back:hover { color: var(--main); }
+footer { padding: 24px 20px max(30px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); color: var(--sub); font-size: 12px; text-align: center; }
+
+@media (max-width: 900px) {
+  .hero-in { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-top: 40px; }
+  .orgs { max-width: 420px; margin-left: auto; margin-right: auto; }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .head-in { flex-wrap: wrap; justify-content: space-between; gap: 0; min-height: 54px; }
+  .menu { display: block; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; line-height: 1.4; }
+  nav { display: none; flex: 0 0 100%; flex-direction: column; padding-bottom: 12px; }
+  header.open nav { display: flex; }
+  nav button { padding: 11px 0; }
+  nav button[aria-current] { box-shadow: none; }
+}
+@media (max-width: 600px) {
+  .cards, .cards.wide { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .timeline { padding-left: 20px; }
+  .timeline li::before { left: -28px; }
+  tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  td, td.when, td.org { display: block; width: auto; padding: 0; border: none; }
+  main > section, article { padding-top: 46px; }
+}

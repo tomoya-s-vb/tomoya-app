@@ -3,25 +3,48 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<!-- 名刺の QR から開く自己紹介ページ。中身は Supabase にあり、URL の # のうしろの鍵が合うときだけ出る。
-     このリポジトリは公開なので、ここに名前や経歴を書かない。 -->
-<meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://itvumfppblhirvbuynwt.supabase.co; base-uri 'none'; form-action 'none'">
-<meta name="theme-color" content="#faf8fd" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#15111d" media="(prefers-color-scheme: dark)">
-<title>Profile</title>
-<link rel="preconnect" href="https://itvumfppblhirvbuynwt.supabase.co" crossorigin>
-<link rel="icon" href="data:,">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f5f4f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141412" media="(prefers-color-scheme: dark)">
+<title>Profile の編集</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../app/favicon-32.png?v=1">
+<link rel="preconnect" href="https://itvumfppblhirvbuynwt.supabase.co">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="../common/theme.css?v=2">
-<link rel="stylesheet" href="profile.css?v=1">
-</head>
-<body class="pf-page">
-<div id="page"><div class="pf-message pf-wait">読み込み中…</div></div>
-<noscript><div class="pf-message">JavaScript を有効にして開いてください。</div></noscript>
+<link rel="stylesheet" href="profile-edit.css?v=1">
 <script src="../common/app.js?v=3"></script>
-<script src="../board/linkify.js?v=1"></script>
-<script src="profile-view.js?v=1"></script>
-<script src="profile-page.js?v=1"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous" defer></script>
+</head>
+<body>
+
+<div id="login-screen" class="hide">
+  <div id="login-box">
+    <h1>Profile の編集</h1>
+    <p>メモと同じアカウントでログイン</p>
+    <input id="login-email" type="email" placeholder="メールアドレス" autocomplete="username">
+    <input id="login-pass" type="password" placeholder="パスワード" autocomplete="current-password">
+    <button id="login-btn">ログイン</button>
+    <div id="login-err"></div>
+  </div>
+</div>
+
+<div id="app">
+  <header>
+    <h1>Profile</h1>
+    <div id="views" role="group" aria-label="表示の切り替え">
+      <button type="button" data-view="edit" class="on">編集</button>
+      <button type="button" data-view="preview">プレビュー</button>
+      <button type="button" data-view="qr">QR</button>
+    </div>
+    <button type="button" id="save" disabled>保存</button>
+  </header>
+  <div id="edit" class="pane"><div class="empty">読み込み中…</div></div>
+  <div id="preview" hidden></div>
+  <div id="qr" class="pane" hidden></div>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="profile-edit.js?v=1"></script>
 </body>
 </html>

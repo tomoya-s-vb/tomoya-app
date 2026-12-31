@@ -12,7 +12,7 @@
 | Tomoya Study（study/） | 毎日の学習の記録 | [study/](https://tomoya-s-vb.github.io/tomoya-app/study/) | なし（以前の「クイック報告」は廃止。あとで作り直す予定） |
 | Tomoya Shelf（shelf/） | 本棚。Notion のインプットリストを表紙で並べる。タブは本棚（本だけ）・メディア（本以外）・食事処・持ち物。追加・編集・読書メモ・集計（前の books/ を開いても shelf/ に移る） | [shelf/](https://tomoya-s-vb.github.io/tomoya-app/shelf/) | 本体の「追加」タブ（Amazon のリンクか ISBN を貼る）。食事の記録は「食事処」タブの「＋ 記録する」 |
 | 掲示板（board/） | メモの「📋Board」フォルダに入れたメモを並べて見るだけのページ。ルーティンなど、たまに見返す情報を置く。直すのはメモの側 | [board/](https://tomoya-s-vb.github.io/tomoya-app/board/) | なし |
-| 自己紹介（profile/） | 名刺の QR などから開く自己紹介ページ。鍵つきのリンクを持つ人だけが見られ、検索には出さない | profile/（鍵つきのリンクで開く） | 編集は [profile/edit.html](https://tomoya-s-vb.github.io/tomoya-app/profile/edit.html)（ログインが必要。QR もここで作る） |
+| 自己紹介（profile/） | 鍵つきの QR から開く自己紹介サイトの、入力ツール。サイト本体は別のリポジトリ（公開先は https://tomoya-s-vb.github.io/profile/ ）に置く | [profile/](https://tomoya-s-vb.github.io/tomoya-app/profile/)（編集・プレビュー・QR） | なし |
 
 いちばん上の `index.html` は、前の URL（memo がいちばん上にあったころ）から来た人を `memo/` に移すためのページです。
 
@@ -69,11 +69,9 @@ board/
   board.js               読み込みと表示（書き込みはしない）
   linkify.js             本文の URL を押せるリンクにする
 profile/
-  index.html             見る人のページ（中身は書かない。鍵が合うと Supabase から読む）
-  profile-page.js        鍵を確かめて中身を出す
-  profile-view.js        中身を HTML にする（見る人のページと、編集画面のプレビューで共通）
-  profile.css            見る人のページの見た目（色は先頭の --pf-*）
-  edit.html, profile-edit.js, profile-edit.css  編集画面（編集・プレビュー・QR）
+  index.html             自己紹介サイトの入力ツール（画面の部品）
+  profile-edit.js        編集・プレビュー・保存・QR
+  profile-edit.css       見た目
   sql/                   データベースの設定（記録用の写し）
 books/
   index.html, quick.html 前の URL（ホーム画面のアイコンや共有メニュー）から来た人を shelf/ に移すだけのページ
@@ -104,7 +102,7 @@ shelf/
   - 家計簿: `budget_` で始まるテーブル
   - 学習: `study_` で始まるテーブル
   - 掲示板: 専用のテーブルはなく、メモの `folders` と `notes` を読むだけ
-  - 自己紹介: `profile_pages`（中身。写真も縮めていっしょに持つ）と `profile_keys`（QR の鍵）。見る人は関数 `profile_view` からだけ読める
+  - 自己紹介: `profile_pages`（中身。画像も縮めていっしょに持つ）と `profile_keys`（QR の鍵）。見る人は関数 `profile_view` からだけ読める
   - 本棚: `book_` で始まるテーブル、表紙は Storage の `book-covers`（非公開）
 - 本棚だけは、正本が Notion のインプットリストです。`book_items` は表示を速くするための写しで、ブラウザからは読むだけ。
   書き込み（追加・編集・読書メモの反映）は Edge Function が Notion に書き、写しを取り直します。
@@ -138,7 +136,7 @@ shelf/
 `book-write` 以外は verify_jwt を切って配置し、中で本人か（または定時実行の合言葉か）を確かめます。
 `book-write` は verify_jwt を入れたままにします。
 
-そのあと、`common/app.js` の Supabase の URL と公開用の鍵（と、各ページの preconnect の URL）を、新しいプロジェクトのものに書き換えます。`profile/index.html` は、通信先を絞る設定（Content-Security-Policy）の URL も書き換えます。
+そのあと、`common/app.js` の Supabase の URL と公開用の鍵（と、各ページの preconnect の URL）を、新しいプロジェクトのものに書き換えます。自己紹介サイトのリポジトリの `site.js` と `index.html` も、同じように書き換えます。
 `common/` のファイルを直したときは、各ページの `?v=` の番号を上げます。
 
 テーブルの形を変えたときは、同じアプリの `sql/` に次の番号のファイルを足して、変更を記録してください。
