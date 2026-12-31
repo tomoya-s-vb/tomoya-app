@@ -1,0 +1,64 @@
+/* 自己紹介ページの見た目。編集画面のプレビューでも使うので、すべて .pf の中だけに効かせる。
+   色を変えるときは、下の --pf-* だけを直す。 */
+.pf, .pf-page {
+  --pf-bg: #faf8fd; --pf-card: #ffffff; --pf-line: #e4dcf1; --pf-text: #241c33; --pf-sub: #675c7a;
+  --pf-main: #6b3fa8; --pf-soft: #f0e9fa;
+}
+@media (prefers-color-scheme: dark) {
+  .pf, .pf-page {
+    --pf-bg: #15111d; --pf-card: #1e1929; --pf-line: #352c47; --pf-text: #efeaf7; --pf-sub: #a99dbd;
+    --pf-main: #c3a2f2; --pf-soft: #2a2239;
+  }
+}
+.pf-page { margin: 0; background: var(--pf-bg); color: var(--pf-text); font-family: var(--sans); -webkit-text-size-adjust: 100%; }
+.pf-message { padding: 30vh 24px 0; text-align: center; color: var(--pf-sub); font-size: 14px; line-height: 2; }
+.pf-message button { margin-top: 12px; padding: 9px 20px; border: none; border-radius: 6px; background: var(--pf-main); color: var(--pf-bg); font: inherit; cursor: pointer; }
+.pf-wait { animation: pf-show 0s .5s both; }
+@keyframes pf-show { from { visibility: hidden; } to { visibility: visible; } }
+
+.pf { background: var(--pf-bg); color: var(--pf-text); font-size: 15px; line-height: 1.85; overflow-wrap: anywhere;
+  padding: max(28px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(48px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); }
+.pf *, .pf *::before, .pf *::after { box-sizing: border-box; }
+.pf h1, .pf h2, .pf h3, .pf p, .pf ul { margin: 0; padding: 0; }
+.pf a { color: var(--pf-main); text-underline-offset: 3px; }
+.pf p { white-space: pre-wrap; }
+.pf p + p, .pf h3 + p { margin-top: 6px; }
+.pf-photo { display: block; width: 112px; height: 112px; border-radius: 50%; object-fit: cover; margin-bottom: 16px; }
+.pf h1 { font-size: 26px; line-height: 1.4; }
+.pf-roman { color: var(--pf-sub); font-size: 14px; }
+.pf-headline { margin-top: 8px; font-size: 14px; line-height: 1.7; white-space: pre-wrap; }
+.pf-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.pf-links a { padding: 7px 13px; border-radius: 6px; background: var(--pf-soft); font-size: 13px; line-height: 1.5; text-decoration: none; }
+.pf-links a:hover { text-decoration: underline; }
+.pf-toc { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--pf-line); }
+.pf-toc button { padding: 7px 0; border: none; background: none; color: var(--pf-sub); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.pf-toc button:hover { color: var(--pf-main); }
+.pf-main { margin-top: 28px; }
+.pf-main section { padding: 0 0 36px; scroll-margin-top: 20px; }
+.pf h2 { margin-bottom: 14px; padding-bottom: 6px; border-bottom: 2px solid var(--pf-main); font-size: 19px; line-height: 1.5; }
+.pf h3 { margin-top: 18px; color: var(--pf-main); font-size: 15px; }
+.pf ul { list-style: none; }
+.pf-list li { padding: 13px 0; border-bottom: 1px solid var(--pf-line); }
+.pf-list li:first-child { padding-top: 0; }
+.pf-when { color: var(--pf-sub); font-size: 13px; }
+.pf-when span:empty { display: none; }
+.pf-tag { display: inline-block; padding: 1px 8px; border-radius: 4px; background: var(--pf-soft); color: var(--pf-main); font-size: 12px; }
+.pf-when span + .pf-tag { margin-left: 8px; }
+.pf-when span:empty + .pf-tag { margin-left: 0; }
+.pf-item-title { font-weight: 700; }
+.pf-item p { font-size: 14px; }
+.pf [hidden] { display: none; }
+.pf-more { margin-top: 4px; }
+.pf-more summary, .pf-all { padding: 6px 0; border: none; background: none; color: var(--pf-main); font: inherit; font-size: 13px; cursor: pointer; }
+.pf-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-tags li { padding: 5px 12px; border: 1px solid var(--pf-line); border-radius: 6px; background: var(--pf-card); font-size: 14px; }
+@media (min-width: 860px) {
+  .pf { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 56px; max-width: 1040px; margin: 0 auto; padding-top: 56px; }
+  .pf-side { position: sticky; top: 56px; align-self: start; max-height: calc(100vh - 80px); overflow-y: auto; }
+  .pf-main { margin-top: 0; }
+  .pf-toc { flex-direction: column; }
+  .pf-list li { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 18px; }
+  .pf-when { padding-top: 2px; }
+  .pf-when span { display: table; }
+  .pf-when span + .pf-tag { margin: 4px 0 0; }
+}

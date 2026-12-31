@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- 名刺の QR から開く自己紹介ページ。中身は Supabase にあり、URL の # のうしろの鍵が合うときだけ出る。
+     このリポジトリは公開なので、ここに名前や経歴を書かない。 -->
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://itvumfppblhirvbuynwt.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#faf8fd" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15111d" media="(prefers-color-scheme: dark)">
+<title>Profile</title>
+<link rel="preconnect" href="https://itvumfppblhirvbuynwt.supabase.co" crossorigin>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../common/theme.css?v=2">
+<link rel="stylesheet" href="profile.css?v=1">
+</head>
+<body class="pf-page">
+<div id="page"><div class="pf-message pf-wait">読み込み中…</div></div>
+<noscript><div class="pf-message">JavaScript を有効にして開いてください。</div></noscript>
+<script src="../common/app.js?v=3"></script>
+<script src="../board/linkify.js?v=1"></script>
+<script src="profile-view.js?v=1"></script>
+<script src="profile-page.js?v=1"></script>
+</body>
+</html>
