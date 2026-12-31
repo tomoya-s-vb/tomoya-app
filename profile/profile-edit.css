@@ -58,3 +58,5 @@ label.file input { position: absolute; left: 0; top: 0; width: 1px; height: 1px;
 #toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30; max-width: calc(100vw - 24px); padding: 10px 16px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #toast.show { opacity: 1; }
 @media (max-width: 420px) { #app > header { gap: 6px; } #app > header h1 { font-size: 16px; } #views button { padding: 0 7px; } }
+.bulk { margin-bottom: 14px; padding: 14px; border: 1px dashed var(--border); border-radius: 8px; }
+.bulk .hint { margin: 10px 0 0; }
